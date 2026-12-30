@@ -1,0 +1,147 @@
+---
+import Page from '../../layouts/Page.astro';
+import { base } from '../../data/site';
+import Feather from '@lucide/astro/icons/feather';
+import Calendar from '@lucide/astro/icons/calendar-days';
+import Back from '@lucide/astro/icons/arrow-left';
+import Upload from '@lucide/astro/icons/image-plus';
+import Lock from '@lucide/astro/icons/lock-keyhole';
+import Eye from '@lucide/astro/icons/eye';
+import Trash from '@lucide/astro/icons/trash';
+import User from '@lucide/astro/icons/user-round';
+import Share from '@lucide/astro/icons/link-horizontal';
+import '../../blog/blog.css';
+
+export function getStaticPaths() {
+  return [
+    { params: { view: undefined }, props: { title: 'Blog' } },
+    { params: { view: 'login' }, props: { title: '账号' } },
+    { params: { view: 'post' }, props: { title: 'Blog' } },
+    { params: { view: 'edit' }, props: { title: '写日记' } },
+  ];
+}
+const view = Astro.params.view || 'list';
+const blog = base + 'blog/';
+const { title } = Astro.props;
+---
+<Page active="blog" title={title} description="Sinccy 的日记与随笔" compact={view !== 'list'} personal={view!=='list'}>
+  {view==='list' && <p slot="subtitle">日记、照片与生活随笔</p>}
+  <div class:list={['wrap','journal',{columns:view==='list'}]} data-screen={view} data-root={blog}>
+    {view==='list' && <aside class="paper calendar-box">
+      <h2><Calendar size={20}/>日历</h2>
+      <div id="calendar"></div>
+    </aside>}
+    <section class:list={['paper','panel','journal-main',{signin:view==='login'}]}>
+      {view!=='list' && <a class="text-link return" href={blog}><Back size={17}/>返回日记</a>}
+      {view==='list' && <div class="bar">
+        <h2 id="list-heading">全部日记</h2>
+        <a class="btn primary" id="write" hidden href={blog+'edit/'}><Feather size={17}/>写日记</a>
+      </div>}
+      <p id="status" role="status" aria-live="polite">正在加载…</p>
+      {view==='list' && <div>
+        <div id="entries" class="timeline"></div>
+        <div class="blank" id="empty" hidden>
+          <img class="round-picture" width="116" height="116" src={base+'images/blog.webp'} alt=""/>
+          <p id="empty-text">暂无公开日记。</p>
+          <a id="list-login" class="text-link" href={blog+'login/'}>登录查看获授权的日记</a>
+        </div>
+      </div>}
+      {view==='login' && <>
+        <form id="login-form" method="post" hidden>
+          <h2>邮箱登录</h2>
+          <div class="login-methods" role="group" aria-label="登录方式">
+            <button id="via-link" type="button" aria-pressed="true">邮件链接</button>
+            <button id="via-password" type="button" aria-pressed="false">密码登录</button>
+          </div>
+          <p class="hint" id="link-help">仅限已开通的邮箱。请用同一浏览器打开邮件中的登录链接。发信次数有限，请勿重复申请。</p>
+          <p class="hint" hidden id="password-help">首次登录或忘记密码时，请用邮件链接登录，再到账号页设置密码。</p>
+          <label>邮箱<input name="email" type="email" autocomplete="username" required placeholder="you@example.com" maxlength="254"/></label>
+          <label id="login-password" hidden>日记密码<input name="password" type="password" autocomplete="current-password" required disabled placeholder="输入日记密码"/></label>
+          <button class="btn primary wide" type="submit">发送登录链接</button>
+          <p id="link-sent" class="hint" role="status" hidden>请查收邮件，用此浏览器打开登录链接。登录后可设置日记密码，方便以后在手机上登录。</p>
+          <p class="form-error" role="alert"></p>
+        </form>
+        <div id="signed-in" hidden>
+          <h2 id="role"></h2>
+          <p id="email" class="muted"></p>
+          <div class="actions">
+            <a class="btn primary" id="write" href={blog+'edit/'}><Feather size={17}/>写日记</a>
+            <a class="btn" href={blog}>浏览日记</a>
+          </div>
+          <details id="password-settings">
+            <summary>设置日记密码</summary>
+            <p class="hint">设置后可用邮箱和密码在手机等设备上登录。</p>
+            <form id="password-form" method="post">
+              <input type="hidden" autocomplete="username" name="email"/>
+              <label>新密码<input type="password" autocomplete="new-password" name="password" required minlength="10" placeholder="至少 10 个字符"/></label>
+              <label>确认新密码<input type="password" autocomplete="new-password" name="confirm" required minlength="10" placeholder="再次输入新密码"/></label>
+              <button class="btn primary wide" type="submit">保存密码</button>
+              <p class="form-error" role="alert"></p>
+            </form>
+          </details>
+          <p id="password-saved" class="hint" role="status" hidden>日记密码已设置，下次可以用密码登录。</p>
+          <button id="logout" type="button" class="text-link">退出登录</button>
+        </div>
+      </>}
+      {view==='post' && <article id="article" hidden>
+        <h2 id="post-title"></h2>
+        <div class="bar metadata">
+          <time id="post-date"></time><span id="post-visibility"></span>
+          <button type="button" class="text-link" id="share"><Share size={16}/><span>复制链接</span></button>
+        </div>
+        <div id="post-body"></div>
+        <div id="post-photos"></div>
+        <div id="manage" hidden>
+          <a class="btn" id="edit" href={blog+'edit/'}><Feather size={16}/>编辑日记</a>
+          <button class="btn danger" id="delete" type="button"><Trash size={16}/>删除</button>
+          <div class="confirm" id="confirm" hidden>
+            <p>删除后，正文与图片将无法恢复。</p>
+            <div class="actions"><button class="btn danger" type="button" id="remove">确认删除</button>
+            <button type="button" class="btn" id="cancel-delete">取消</button></div>
+          </div>
+        </div>
+      </article>}
+      {view==='edit' && <form id="editor" hidden method="post">
+        <fieldset id="fields">
+          <div class="bar editor-title">
+            <h2 id="editor-heading">新日记</h2>
+            <button class="text-link" id="preview" type="button"><Eye size={17}/><span>预览</span></button>
+          </div>
+          <div id="writer">
+            <label>标题<input name="title" type="text" autocomplete="off" required maxlength="160" placeholder="给这一天起个名字"/></label>
+            <div class="field-row">
+              <label>日期<input name="date" type="date" required min="0001-01-01" max="9999-12-31"/></label>
+              <label>谁可以看<select name="visibility">
+                <option value="private">仅自己</option>
+                <option value="shared">指定读者</option>
+                <option value="public">所有人</option>
+              </select></label>
+            </div>
+            <label id="access" hidden>读者邮箱<textarea rows="2" name="readers" placeholder="多个邮箱用逗号或换行隔开"></textarea></label>
+            <p class="hint" id="access-hint"></p>
+            <label>正文<textarea name="body" maxlength="100000" rows="10" placeholder="今天发生了什么…" spellcheck="true"></textarea></label>
+          </div>
+          <div id="preview-text" hidden>
+            <h2></h2><p class="muted"></p><div></div>
+          </div>
+          <div class="thumbs" id="thumbs"></div>
+          <div id="pick-row">
+            <button class="btn" type="button" id="pick"><Upload size={18}/>添加图片</button>
+            <input id="files" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple hidden/>
+            <span id="counter" class="small muted"></span>
+          </div>
+          <p class="form-error" role="alert"></p>
+          <div class="bar save-bar">
+            <span class="small" id="save-hint"></span>
+            <button type="submit" id="save" class="btn primary">保存日记</button>
+          </div>
+        </fieldset>
+      </form>}
+      {view!=='login' && <div id="gate" class="blank" hidden><Lock size={30}/><p id="gate-text"></p>
+        <a class="btn" id="sign-in" href={blog+'login/'}><User size={17}/>邮箱登录</a>
+      </div>}
+      <noscript>需要启用 JavaScript 才能登录和查看日记。</noscript>
+    </section>
+  </div>
+  <script>import '../../blog/app';</script>
+</Page>

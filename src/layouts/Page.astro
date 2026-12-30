@@ -1,23 +1,32 @@
 ---
-import '@fontsource/pixelify-sans/latin-700.css';
+import '@fontsource/lora/latin-600.css';
 import '../styles/main.css';
-import { profile, sections, sectionURL, base, type Section } from '../data/site';
-import Icon from '../components/Icon.astro';
-
+import { profile, modules, sectionURL, base } from '../data/site';
+import Moon from '@lucide/astro/icons/moon';
+import Sun from '@lucide/astro/icons/sun';
+import Menu from '@lucide/astro/icons/menu';
+import X from '@lucide/astro/icons/x';
+import Orbit from '@lucide/astro/icons/orbit';
+import ArrowUp from '@lucide/astro/icons/arrow-up';
+import User from '@lucide/astro/icons/user-round';
+import Folder from '@lucide/astro/icons/folder';
+import Notebook from '@lucide/astro/icons/book-open';
+import Feather from '@lucide/astro/icons/feather';
+import Home from '@lucide/astro/icons/house';
 interface Props {
-  active: 'home' | Section['id'];
+  active: 'home' | typeof modules[number]['id'];
   title: string;
   description?: string;
+  compact?: boolean;
+  personal?: boolean;
 }
-const { active, title, description = profile.tagline } = Astro.props;
-const pageTitle = active === 'home' ? profile.name + ' · ' + title : title + ' · ' + profile.name;
+const { active, title, description = profile.intro, compact = false, personal = false } = Astro.props;
+const pageTitle = active === 'home' ? 'Sinccy’s Blog' : title + ' · ' + profile.name;
 const page = new URL(Astro.url.pathname, Astro.site);
 const nav = [
-  { id: 'home', label: '首页', href: base },
-  ...sections.map(s => ({ id: s.id, label: s.label, href: sectionURL(s) })),
-  { id: 'about', label: '关于我', href: base+'#about' },
+  { id: 'home', label: '首页', href: base, icon: Home },
+  ...modules.map(s => ({ id: s.id, label: s.name, href: sectionURL(s), icon: {projects:Folder,notes:Notebook,blog:Feather}[s.id] })),
 ];
-const year = new Date().getFullYear();
 ---
 <!doctype html>
 <html lang="zh-CN">
@@ -26,14 +35,16 @@ const year = new Date().getFullYear();
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#a8e4ff" />
+    <meta name="theme-color" content="#0e2035" />
+    <meta name="referrer" content="no-referrer" />
+    {personal && <meta name="robots" content="noindex,nofollow,noarchive"/>}
     <link rel="canonical" href={page} />
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={description} />
-    <meta property="og:image" content={new URL(base+'images/day.webp', Astro.site)} />
+    <meta property="og:image" content={new URL(base+'images/sky.webp', Astro.site)} />
     <meta property="og:type" content="website" />
     <meta property="og:url" content={page} />
-    <link rel="icon" type="image/svg+xml" href={base+'cat.svg'} />
+    <link rel="icon" href={base+'images/avatar.webp'} type="image/webp" />
     <script is:inline>
       try {
         if (localStorage.getItem('sinccy-mode') === 'dark') document.documentElement.dataset.mode = 'dark';
@@ -43,34 +54,37 @@ const year = new Date().getFullYear();
   <body id="top" data-page={active}>
     <a class="skip" href="#main">跳到正文</a>
     <header id="header">
-      <div class="wrap topbar">
-        <a class="brand" href={base} aria-label={profile.name+' 首页'}>
-          <img src={base+'cat.svg'} width="36" height="33" alt="" />{profile.name}
-        </a>
+      <div class="topbar">
+        <a class="brand" href={base} aria-label="Sinccy 首页"><Orbit size={27} stroke-width={1.65}/>{profile.name}</a>
         <nav aria-label="主页导航" id="nav">
-          {nav.map(({ id, label, href }) => (
-            <a href={href} data-nav={id} aria-current={id===active ? 'page' : undefined}>{label}</a>
+          {nav.map(({ id, label, href, icon: Symbol }) => (
+            <a href={href} data-nav={id} aria-current={id===active ? 'page' : undefined}><Symbol size={17}/>{label}</a>
           ))}
         </nav>
         <div class="tools">
-          <a href={profile.github} target="_blank" rel="noreferrer" aria-label="GitHub 个人主页" class="tool"><Icon name="github" size={22}/></a>
           <button id="mode" type="button" class="tool" aria-label="切换到夜间模式">
-            <span class="in-day"><Icon name="moon" size={23}/></span>
-            <span class="in-night"><Icon name="sun" size={23}/></span>
+            <span class="in-day"><Moon size={21}/></span>
+            <span class="in-night"><Sun size={21}/></span>
           </button>
-          <button type="button" class="tool" id="menu" aria-label="展开导航" aria-controls="nav" aria-expanded="false"><Icon name="menu" size={23}/><Icon name="close" size={23}/></button>
+          <a href={base+'blog/login/'} class="account-link" id="account"><User size={17}/><span>登录</span></a>
+          <button type="button" class="tool" id="menu" aria-label="展开导航" aria-controls="nav" aria-expanded="false"><Menu size={23}/><X size={23}/></button>
         </div>
       </div>
     </header>
-    <main id="main"><slot /></main>
-    <footer class="wrap">
-      <span>© {year} {profile.name}</span>
-      {active === 'home'
-        ? <a href="#top">回到顶部 <Icon name="up" size={16}/></a>
-        : <a href={base}>返回首页 <Icon name="arrow" size={16}/></a>}
+    <main id="main">
+      <div class:list={['sky', { compact, landing:active==='home' }]}>
+        <img src={base+'images/sky.webp'} alt="" width="1920" height="1080" fetchpriority="high" />
+        <div class="mast">
+          <h1>{title}</h1>
+          <slot name="subtitle"/>
+        </div>
+      </div>
+      <slot />
+    </main>
+    <footer class="wrap site-footer">
+      <span>© {new Date().getFullYear()} Sinccy</span>
+      <a href="#top">回到顶部 <ArrowUp size={15}/></a>
     </footer>
-    <script>
-      import '../client';
-    </script>
+    <script>import '../client';</script>
   </body>
 </html>

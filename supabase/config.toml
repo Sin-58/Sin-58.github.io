@@ -1,0 +1,15 @@
+project_id = "sinccy-diary"
+
+[auth]
+site_url = "https://sin-58.github.io/blog/login/"
+enable_signup = false
+minimum_password_length = 10
+
+[auth.email]
+enable_confirmations = true
+otp_expiry = 600
+
+# Public posts can be read without a session. The function always checks
+# the requested photo against the caller's RLS-visible post before serving it.
+[functions.diary-image]
+verify_jwt = false

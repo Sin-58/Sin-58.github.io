@@ -4,7 +4,7 @@ const header = get('header'), mode = get('mode'), menu = get('menu');
 function setTheme() {
   const dark = root.dataset.mode === 'dark';
   mode.setAttribute('aria-label', dark ? '切换到日间模式' : '切换到夜间模式');
-  document.querySelector('meta[name="theme-color"]')!.setAttribute('content', dark ? '#030f2c' : '#abe3fc');
+  document.querySelector('meta[name="theme-color"]')!.setAttribute('content', dark ? '#091424' : '#0e2035');
 }
 mode.onclick = () => {
   root.dataset.mode = root.dataset.mode === 'dark' ? 'light' : 'dark';
@@ -33,26 +33,11 @@ header.addEventListener('focusout', e => {
 });
 window.matchMedia('(max-width:720px)').onchange = () => setMenu(false);
 
-const home = document.body.dataset.page === 'home';
-const homeLink = document.querySelector<HTMLAnchorElement>('[data-nav="home"]')!;
-const aboutLink = document.querySelector<HTMLAnchorElement>('[data-nav="about"]')!;
-
 function track() {
-  header.classList.toggle('floating', window.scrollY > 14 || !document.querySelector('.hero'));
-  if (!home) return;
-  const atEnd = window.scrollY + innerHeight >= root.scrollHeight - 3;
-  const about = atEnd && (window.scrollY > 0 || ['#about', '#contact'].includes(location.hash));
-  if (about) {
-    aboutLink.setAttribute('aria-current', 'location');
-    homeLink.removeAttribute('aria-current');
-  } else {
-    homeLink.setAttribute('aria-current', 'page');
-    aboutLink.removeAttribute('aria-current');
-  }
+  header.classList.toggle('floating', window.scrollY > 24);
 }
 function syncPage() {
-  // Keep existing bookmarks to the two sections usable.
-  if (home && (location.hash === '#projects' || location.hash === '#notes')) {
+  if (document.body.dataset.page === 'home' && ['#projects','#notes','#blog'].includes(location.hash)) {
     const link = document.querySelector<HTMLAnchorElement>('[data-nav="' + location.hash.slice(1) + '"]')!;
     location.replace(link.href);
     return;
@@ -62,12 +47,10 @@ function syncPage() {
   setMenu(false);
   track();
 }
-window.addEventListener('scroll', track, { passive: true });
-window.addEventListener('resize', track);
-window.addEventListener('pageshow', syncPage);
-window.addEventListener('hashchange', syncPage);
+window.addEventListener('scroll', track, {passive:true});
+window.addEventListener('pageshow',syncPage);
+window.addEventListener('hashchange',syncPage);
 syncPage();
-
 const copy = document.getElementById('copy');
 let reset: number;
 if (copy) copy.onclick = async () => {
@@ -86,3 +69,14 @@ if (copy) copy.onclick = async () => {
   window.clearTimeout(reset);
   reset = window.setTimeout(() => {feedback.textContent = '';},3200);
 };
+if (import.meta.env.PUBLIC_SUPABASE_URL && document.body.dataset.page !== 'blog' && location.protocol !== 'file:') {
+  import('./blog/api').then(async api => {
+    const update = async () => {
+      const user = await api.account().catch(()=>null);
+      get('account').querySelector('span')!.textContent = user ? '我的账号' : '登录';
+    };
+    api.watchSession(update);
+    window.addEventListener('pageshow',update);
+    await update();
+  }).catch(()=>{});
+}

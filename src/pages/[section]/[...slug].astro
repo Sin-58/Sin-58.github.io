@@ -1,9 +1,10 @@
 ---
-import { profile, sections, sectionURL, type Section } from '../../data/site';
+import { base, sections, sectionURL, type Section } from '../../data/site';
 import { entriesFor, type Entry } from '../../data/entries';
 import Page from '../../layouts/Page.astro';
-import Icon from '../../components/Icon.astro';
-import Scene from '../../components/Scene.astro';
+import Profile from '../../components/Profile.astro';
+import Arrow from '@lucide/astro/icons/arrow-right';
+import Back from '@lucide/astro/icons/arrow-left';
 
 export function getStaticPaths() {
   return sections.flatMap(section => {
@@ -21,39 +22,33 @@ interface Props { section: Section; entries?: Entry[]; entry?: Entry }
 const { section, entries = [], entry } = Astro.props;
 const Content = entry?.Content;
 ---
-<Page active={section.id} title={entry?.title ?? section.label} description={entry?.summary || section.label + ' · ' + profile.name}>
-  {entry && Content ? (
-    <article class="article wrap">
-      <a href={sectionURL(section)} class="back"><Icon name="arrow" size={18}/>返回{section.label}列表</a>
-      <h1>{entry.title}</h1>
-      {entry.category && <p class="category">{entry.category}</p>}
-      <div class="reading"><Content /></div>
-    </article>
-  ) : (
-    <div class:list={['library', {empty: !entries.length}]}>
-      <section class="hero" aria-labelledby="section-title">
-        <Scene />
-        <div class="wrap">
-          <div class="hello">
-            <h1 id="section-title" class="greeting"><Icon name={section.icon} size={32}/>{section.label}</h1>
-            <div class="display-name" lang="en" aria-hidden="true">{section.name}<span class="caret"></span></div>
-            {!entries.length && <p class="tagline">{section.empty}</p>}
-          </div>
-        </div>
-      </section>
-      {entries.length > 0 && (
-        <ul class="wrap entries">
-          {entries.map(item => (
+<Page active={section.id} title={section.name} description={entry?.summary || section.summary}>
+  <p slot="subtitle">{section.summary}</p>
+  <div class="wrap layout">
+    <Profile />
+    <article class="paper panel">
+      {entry && Content ? (
+        <>
+          <a href={sectionURL(section)} class="text-link"><Back size={17}/>返回{section.label}列表</a>
+          <h2 class="article-title">{entry.title}</h2>
+          {entry.category && <p class="muted">{entry.category}</p>}
+          <div class="reading"><Content /></div>
+        </>
+      ) : (
+        <>
+          <h2 class="panel-title">{section.label}{section.id==='notes'?'归档':'列表'}</h2>
+          {entries.length ? <ul class="entries">{entries.map(item =>
             <li><a href={item.href}>
-              <div>
-                <h2>{item.title}</h2>
-                {item.summary && <p>{item.summary}</p>}
-              </div>
-              <Icon name="arrow" size={21}/>
-            </a></li>
-          ))}
-        </ul>
+              <div><h3>{item.title}</h3>{item.summary && <p>{item.summary}</p>}</div>
+              <Arrow size={20}/>
+            </a></li>)}</ul>
+          : <div class="blank">
+              <img class="round-picture" width="116" height="116" src={base+'images/'+section.id+'.webp'} alt=""/>
+              <p>{section.empty}</p>
+              <a href={base} class="text-link"><Back size={16}/>返回首页</a>
+            </div>}
+        </>
       )}
-    </div>
-  )}
+    </article>
+  </div>
 </Page>

@@ -1,8 +1,16 @@
 # Sinccy 的个人主页
 
-[首页](https://sin-58.github.io/) · [项目](https://sin-58.github.io/projects/) · [笔记](https://sin-58.github.io/notes/)
+[首页](https://sin-58.github.io/) · [项目](https://sin-58.github.io/projects/) · [笔记](https://sin-58.github.io/notes/) · [日记](https://sin-58.github.io/blog/) · [登录](https://sin-58.github.io/blog/login/)
 
-网站由 Astro 静态生成。首页和两个栏目都有独立网址，每个项目和每篇笔记也有自己的详情页。顶栏可切换日景和夜景。
+网站由 Astro 构建并发布到 GitHub Pages。Project、Note 和 Blog 各有独立网址，点进条目即可读到全文。顶栏可切换日间和夜间模式。
+
+## 写日记
+
+在账号页通过已开通的邮箱申请登录链接，用申请时的浏览器打开邮件里的链接。首次登录后建议在「我的账号」设置日记密码，方便跨设备登录。忘记密码可以重新申请登录链接。
+
+作者在 Blog 选择日期，点击「写日记」即可添加正文和图片。新日记默认仅自己可见。保存时可选择「指定读者」并填写已开通账号的邮箱，也可以选「所有人」公开。分享链接不改变阅读权限。点开已保存的日记可以重新编辑、修改读者或删除。
+
+日记、照片和读者名单存放在 Supabase 中，不参与构建。图片先在浏览器中缩小并转为 WebP，最长边 2400 像素，每篇最多 12 张。完整的权限说明和配置方法见 [日记服务](supabase/README.md)。
 
 ## 添加项目或笔记
 
@@ -32,15 +40,16 @@ order: 1
 | 顶部导航与页脚 | `src/layouts/Page.astro` |
 | 颜色、字体和响应式布局 | `src/styles/main.css` |
 | 主题、菜单与复制邮箱 | `src/client.ts` |
-| 插画与猫咪图标 | `public/images/` 和 `public/cat.svg` |
+| 登录、读写、日历与日记样式 | `src/blog/` 和 `src/pages/blog/` |
+| 图片和头像 | `public/images/` |
 
 ## 检查、发布与回退
 
 - `npm run check` 检查类型。用 `npm run build` 生成静态文件，再执行 `npm run preview` 预览。
-- `npm run offline` 生成离线首页 `dist/offline.html` 和子页面目录 `dist/offline-pages/`，请将二者放在一起。
+- `npm run offline` 生成离线首页 `dist/offline.html` 和子页面目录 `dist/offline-pages/`，请将二者放在一起。离线包中的日记与账号入口会打开在线页面。
 - 推送到 `main` 后，GitHub Actions 会自动构建并发布 `dist/`。可在 [Actions](https://github.com/Sin-58/Sin-58.github.io/actions) 查看进度。仓库的 Pages 发布源为 GitHub Actions。
 - 若要撤回一次普通源码修改，可在本地执行 `git revert 提交号` 后推送。也可以在 Actions 中重新运行此前成功的部署。迁移前的静态版保存在 [c012798](https://github.com/Sin-58/Sin-58.github.io/tree/c012798d55753d64e2622a082d36def55b2649b2)，如需完整恢复旧版，应同时恢复原有的 `main` 分支根目录发布设置。
 
 ## 素材
 
-海边日夜风景为生成的像素插画。Pixelify Sans 的字体授权见 [SIL OFL 1.1](public/Pixelify-Sans-OFL.txt)。
+布局参考 [twj-ink](https://twj-ink.github.io/) 与 [namic00](https://namic00.github.io/tags/C-C/)。星空湖面横幅来自后者的[背景图](https://pic.imgdb.cn/item/618cf31c2ab3f51d9173a91e.jpg)，已裁切展示并转为 WebP。猫咪头像、工作台、海边笔记本和列车配图为生成插画。Lora 的字体授权见 [SIL OFL 1.1](public/Lora-OFL.txt)。

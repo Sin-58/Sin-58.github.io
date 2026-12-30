@@ -1,6 +1,6 @@
 /**
- * Keep the landing page at the requested filename. Every other page gets
- * its own HTML file with embedded resources, navigable directly over file://.
+ * Bundle the static home, projects and notes for file:// navigation.
+ * Blog and account links stay online, with no offline copy of the diary.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -44,6 +44,7 @@ for (const section of ['projects', 'notes']) {
 function localLink(from, href) {
   const [, pathname, suffix] = href.match(/^([^?#]*)(.*)$/);
   const route = decodeURIComponent(pathname).replace(/(?:\/index\.html|\/)?$/, '/');
+  if (route.startsWith('/blog/')) return 'https://sin-58.github.io' + href;
   const destination = routes.get(route);
   if (!destination) return href;
   if (destination === from && suffix.startsWith('#')) return suffix;
@@ -51,7 +52,7 @@ function localLink(from, href) {
   return relative.split(path.sep).map(encodeURIComponent).join('/') + suffix;
 }
 
-const license = read('Pixelify-Sans-OFL.txt').toString().replaceAll('--', '- -');
+const license = read('Lora-OFL.txt').toString().replaceAll('--', '- -');
 for (const [route, destination] of routes) {
   let html = read(route + 'index.html').toString();
   html = html.replace(/(<a\b[^>]*?\shref=")(\/(?!\/)[^"]*)"/g,

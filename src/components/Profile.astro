@@ -1,0 +1,22 @@
+---
+import {profile, base} from '../data/site';
+import Github from './Icon.astro';
+import Mail from '@lucide/astro/icons/mail';
+import Copy from '@lucide/astro/icons/copy';
+---
+<aside class="paper profile" id="about">
+  <img src={base+'images/avatar.webp'} alt="橘白猫头像" width="115" height="115" class="avatar"/>
+  <div class="profile-name">
+    <h2>{profile.name}</h2>
+    <p>{profile.tagline}</p>
+  </div>
+  <p class="bio">{profile.intro}</p>
+  <div class="socials" id="contact">
+    <a href={profile.github} aria-label="GitHub" target="_blank" rel="noreferrer"><Github size={20}/>GitHub</a>
+    <div class="mail-line">
+      <a href={'mailto:'+profile.email} title="发送邮件"><Mail size={20}/><span>{profile.email}</span></a>
+      <button type="button" class="tool" id="copy" aria-label="复制邮箱" title="复制邮箱" data-address={profile.email}><Copy size={16}/></button>
+    </div>
+    <span id="feedback" role="status"></span>
+  </div>
+</aside>

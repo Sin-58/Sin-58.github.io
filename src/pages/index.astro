@@ -1,47 +1,29 @@
 ---
 import Page from '../layouts/Page.astro';
-import Icon from '../components/Icon.astro';
-import Scene from '../components/Scene.astro';
-import { profile, sections, sectionURL, base } from '../data/site';
+import Profile from '../components/Profile.astro';
+import { modules, sectionURL, base } from '../data/site';
+import Arrow from '@lucide/astro/icons/arrow-right';
+import Folder from '@lucide/astro/icons/folder-open';
+import Book from '@lucide/astro/icons/book-open';
+import Feather from '@lucide/astro/icons/feather';
+const icons = { projects: Folder, notes: Book, blog: Feather };
 ---
-<Page active="home" title="个人主页">
-  <section class="hero" aria-labelledby="name">
-    <Scene />
-    <div class="wrap">
-      <div class="hello">
-        <p class="greeting">你好，我是</p>
-        <h1 id="name">{profile.name}<span class="caret" aria-hidden="true"></span></h1>
-        <p class="tagline">{profile.tagline}</p>
-        <div class="hero-actions">
-          <a class="button primary" href={base+'projects/'}>浏览项目 <Icon name="arrow" size={18}/></a>
-          <a class="button secondary" href="#contact"><Icon name="mail" size={18}/> 联系我</a>
-        </div>
-      </div>
+<Page active="home" title="Sinccy’s Blog">
+  <p slot="subtitle">在这里，记录学习与生活。</p>
+  <div class="wrap layout">
+    <Profile />
+    <div class="modules">
+      {modules.map(section => {
+        const Symbol = icons[section.id];
+        return <a class="paper module" href={sectionURL(section)}>
+          <div class="picture"><img src={base+'images/'+section.id+'.webp'} width="850" height="567" alt=""/></div>
+          <div class="module-info">
+            <h2>{section.name}</h2>
+            <p>{section.summary}</p>
+            <span class="module-link"><Symbol size={16}/>{section.label}<Arrow size={16}/></span>
+          </div>
+        </a>
+      })}
     </div>
-  </section>
-
-  <div class="wrap shortcuts">
-    {sections.map(section => (
-      <a class="shortcut" href={sectionURL(section)}>
-        <Icon name={section.icon} size={32}/>
-        <span>{section.label}</span>
-        <span class="english" lang="en">{section.name}</span>
-        <Icon name="arrow" size={21}/>
-      </a>
-    ))}
   </div>
-  <section class="wrap page-block" id="about" aria-labelledby="about-heading">
-    <h2 id="about-heading"><img src={base+'cat.svg'} width="31" height="29" alt=""/>关于我<span class="english" lang="en">About</span></h2>
-    <div class="about-content">
-      <div><p>{profile.intro}</p><p>{profile.more}</p></div>
-      <div class="socials" id="contact">
-        <a href={profile.github} target="_blank" rel="noreferrer"><Icon name="github" />GitHub <Icon name="external" size={15}/></a>
-        <div class="mail-line">
-          <a href={'mailto:'+profile.email}><Icon name="mail"/><span>{profile.email}</span></a>
-          <button type="button" id="copy" class="tool" aria-label="复制邮箱" title="复制邮箱" data-address={profile.email}><Icon name="copy" size={17}/></button>
-        </div>
-        <span id="feedback" role="status"></span>
-      </div>
-    </div>
-  </section>
 </Page>

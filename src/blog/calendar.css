@@ -1,0 +1,90 @@
+.diary-calendar {
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+.diary-calendar button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: inherit;
+  font: inherit;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.diary-calendar button:disabled { opacity: .56; cursor: default }
+.diary-calendar button:enabled:hover { background: var(--soft); color: var(--accent) }
+.diary-calendar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+.diary-calendar .dc-top,
+.diary-calendar .dc-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.diary-calendar .dc-top { margin-bottom: 9px; font-size: 16px }
+.diary-calendar .dc-top strong { font-weight: 650 }
+.diary-calendar .dc-top button { width: 34px; color: var(--muted) }
+.diary-calendar [data-dc="next"] svg { transform: rotate(180deg) }
+.diary-calendar table {
+  width: 100%;
+  margin: 0;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0 2px;
+  font-size: 14px;
+}
+.diary-calendar :is(td, th) { text-align: center; border: 0; padding: 0; line-height: 1 }
+.diary-calendar th { color: var(--muted); height: 26px; font-size: 12px; font-weight: 500 }
+.diary-calendar td button {
+  position: relative;
+  width: min(100%, 36px);
+  border-radius: 50%;
+  height: auto;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  padding-bottom: 2px;
+  vertical-align: middle;
+}
+.diary-calendar [aria-current="date"] {
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px currentColor;
+  font-weight: 650;
+}
+.diary-calendar button[aria-pressed="true"],
+.diary-calendar button[aria-pressed="true"]:enabled:hover {
+  background: var(--accent);
+  color: var(--paper);
+  box-shadow: none;
+  font-weight: 650;
+}
+.diary-calendar .dc-marked::after,
+.diary-calendar .dc-bottom span::before {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.diary-calendar .dc-marked::after { position: absolute; left: calc(50% - 2px); bottom: 11% }
+.diary-calendar .dc-marked[aria-pressed="true"]::after { background: currentColor }
+.diary-calendar .dc-bottom {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.diary-calendar .dc-bottom span { display: inline-flex; gap: 7px; align-items: center; margin-right: auto }
+.diary-calendar .dc-bottom button { padding-inline: 7px }
+.diary-calendar .dc-bottom button:enabled { color: var(--accent); font-weight: 500 }

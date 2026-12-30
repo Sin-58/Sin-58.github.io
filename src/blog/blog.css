@@ -1,0 +1,85 @@
+.journal {margin:36px auto 0;max-width:816px;overflow-wrap:anywhere}
+.journal.columns {display:grid;grid-template-columns:312px minmax(0,1fr);max-width:1096px;gap:28px;align-items:start}
+.calendar-box {padding:23px;position:sticky;top:calc(var(--bar) + 18px)}
+.calendar-box h2,.journal .bar,.journal .actions,#pick-row {display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.calendar-box h2 {font-size:20px;margin-bottom:17px}
+.calendar-box h2 svg {color:var(--accent)}
+.journal .bar {justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:18px}
+.journal .bar h2 {font-size:22px}
+.journal .small,.hint,.form-error {font-size:14px}
+.journal .return {margin-bottom:25px}
+#status {padding:24px 0;color:var(--muted);text-align:center}
+#status.error,.form-error,.journal .danger {color:var(--danger)}
+.form-error:not(:empty) {margin-top:16px}
+.journal-main {min-width:0}
+.timeline h3 {font-size:16px;font-weight:500;color:var(--muted);margin:28px 0 4px}
+.timeline a {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:baseline;gap:22px;padding:19px 0}
+.timeline a+a {border-top:1px solid var(--line)}
+.timeline a:hover strong {color:var(--accent)}
+.timeline strong {font-size:19px;font-weight:600}
+.timeline p {margin-top:3px;color:var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.timeline time {font-size:14px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.timeline small,#post-visibility {color:var(--accent);background:var(--soft);padding:3px 10px;border-radius:20px;font-size:13px;white-space:nowrap}
+#article h2,#preview-text h2 {font-size:clamp(23px,3vw,31px)}
+#article .metadata {justify-content:flex-start;margin-top:15px;color:var(--muted);font-size:14px}
+#share {margin-left:auto}
+#post-body,#preview-text div {margin:24px 0 18px;white-space:pre-wrap;line-height:2;font-size:17px;color:var(--body)}
+#post-photos figure {margin:24px 0;color:var(--muted)}
+#post-photos img,.previewing .thumbs img {max-width:100%;max-height:110vh;margin:auto;border-radius:9px}
+#manage,.journal .save-bar {margin-top:26px;padding:22px 0 0;border:none;border-top:1px solid var(--line)}
+#delete {margin-left:8px}
+.confirm {padding:20px 0 0}
+.confirm p {margin-bottom:12px}
+.journal .signin {max-width:454px;margin:auto;padding:35px 40px}
+.signin h2 {margin-bottom:8px}
+.signin .actions {margin-block:22px}
+.login-methods {display:grid;grid-template-columns:1fr 1fr;margin:18px 0 12px;padding:4px;background:var(--page);border-radius:11px}
+.login-methods button {border-radius:8px;padding:8px 2px;font-size:15px;color:var(--muted)}
+.login-methods [aria-pressed=true] {color:var(--accent);background:var(--paper);box-shadow:0 1px 5px #233d6015;font-weight:600}
+#password-settings {border-block:1px solid var(--line);padding:15px 0}
+#password-settings summary {font-weight:550;font-size:15px;color:var(--accent);cursor:pointer}
+#logout {margin-top:18px}
+#password-saved,#link-sent {color:var(--accent);margin-top:15px}
+.journal fieldset {border:0;margin:0;padding:0;min-inline-size:0}
+.journal label {display:block;font-size:15px;font-weight:550;margin-top:19px;min-width:0}
+.journal :is(input,textarea,select) {display:block;border:1px solid var(--line);border-radius:9px;background:var(--paper);padding:10px 13px;width:100%;max-width:100%;min-width:0;min-height:46px;margin-top:7px;font-size:16px;font-weight:400;line-height:1.55}
+.journal :is(input,textarea,select):focus {outline:2px solid var(--accent);outline-offset:1px}
+.journal textarea {resize:vertical;line-height:1.9}
+.journal .wide {width:100%;margin-top:26px}
+.field-row {display:grid;grid-template-columns:1fr 1fr;gap:21px}
+.hint,#save-hint {color:var(--muted)}
+.hint {margin-top:9px}
+#preview-text {padding-top:22px}
+.thumbs:not(:empty) {display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:13px;margin-top:18px}
+.thumbs>div {position:relative}
+.thumbs button {position:absolute;right:5px;top:5px;border-radius:50%;color:white;background:#0009;width:30px;height:30px;font-size:22px;line-height:1}
+#editor:not(.previewing) .thumbs img {width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px;background:var(--page)}
+.previewing .thumbs button {display:none}
+.previewing .thumbs:not(:empty) {grid-template-columns:1fr}
+#pick-row {margin-top:17px}
+@media(max-width:860px){
+ .journal.columns {grid-template-columns:minmax(0,1fr);gap:20px;max-width:700px}
+ .calendar-box {position:static;padding:17px 20px}
+ .calendar-box h2 {display:none}
+ .diary-calendar {max-width:410px;margin:auto}
+}
+@media(max-width:720px){
+ .journal {margin-top:20px}
+ .journal .signin {padding:22px}
+ .journal .bar {gap:8px;padding-bottom:13px}
+ .journal .bar h2 {font-size:18px}
+ .journal .btn {padding:8px 12px;font-size:14px}
+ .timeline a {gap:6px 12px;grid-template-columns:1fr auto;align-items:center;padding:15px 0}
+ .timeline a div {grid-column:1/-1;grid-row:2}
+ .timeline strong {font-size:17px}
+ .field-row {gap:10px}
+ .journal :is(input,select) {padding-inline:8px}
+ .journal .save-bar {padding-bottom:0}
+ .journal .return {margin-bottom:16px}
+ .journal .small,.hint {font-size:13px}
+}
+@media(max-width:390px){
+ .field-row {grid-template-columns:minmax(0,1fr);gap:0}
+ .journal .bar h2 {font-size:16px}
+ .calendar-box {padding-inline:14px}
+}
