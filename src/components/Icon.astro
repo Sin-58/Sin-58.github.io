@@ -1,0 +1,33 @@
+---
+const lines = {
+  mail: 'M3 5h18v14H3z M3 6l9 7 9-7',
+  arrow: 'M4 12h16m-7-7 7 7-7 7',
+  external: 'M5 19 19 5M6 5h13v13',
+  down: 'M12 4v16m-7-7 7 7 7-7',
+  up: 'M12 20V4m-7 7 7-7 7 7',
+  close: 'M5 5l14 14M19 5 5 19',
+  moon: 'M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z',
+  sun: 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4',
+  menu: 'M3 5h18M3 12h18M3 19h18',
+  copy: 'M9 9h12v12H9zM5 15H3V3h12v2',
+  check: 'M4 12l5 5 11-11',
+};
+interface Props { name: keyof typeof lines | 'github' | 'folder' | 'notebook' | 'star'; size?: number }
+const {name, size = 20} = Astro.props;
+---
+<svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+  {name === 'github' ? <path fill="currentColor" d="M12 .8a11.5 11.5 0 0 0-3.63 22.41c.58.1.79-.25.79-.55v-2.15c-3.19.69-3.86-1.36-3.86-1.36-.53-1.33-1.28-1.68-1.28-1.68-1.05-.71.08-.69.08-.69 1.15.08 1.76 1.19 1.76 1.19 1.02 1.75 2.69 1.24 3.35.95.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.16 1.18a10.95 10.95 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.23 2.76.12 3.05.73.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.13v3.16c0 .31.21.67.8.55A11.5 11.5 0 0 0 12 .8Z"/> :
+   name === 'folder' ? <g shape-rendering="crispEdges">
+    <path fill="currentColor" d="M1 4h2V3h7v2h2v1h9v2h1v2h2v4h-1v4h-1v2h-2v1H2v-1H0V5h1z"/>
+    <path fill="#f2a732" d="M2 5h7v2h2v1h9v2H5v1H3v5H2z"/>
+    <path fill="#ffcd57" d="M6 11.8h16V14h-1v3h-1v2H3v-2h1v-3h1v-2h1z"/>
+    <path fill="#fff1a9" d="M6 11.8h16v1.5H6z"/>
+   </g> :
+   name === 'notebook' ? <g shape-rendering="crispEdges">
+    <path fill="currentColor" d="M5 1h15v2h2v18h-2v2H4v-2H2V3h3z"/>
+    <path fill="#75bcff" d="M4 3h16v14H6v1H4z"/><path fill="#3983e7" d="M4 3h3v14H4z"/>
+    <path fill="#fff" d="M9 6h8v2H9zM5 19h15v2H5z"/>
+   </g> :
+   name === 'star' ? <g shape-rendering="crispEdges"><path fill="currentColor" d="M10 1h4v4h2v3h3v2h4v4h-4v2h-3v3h-2v4h-4v-4H8v-3H5v-2H1v-4h4V8h3V5h2z"/><path fill="#ffcb54" d="M12 4v3h2v3h3v2h3-3v2h-3v3h-2v3-3h-2v-3H7v-2H4h3v-2h3V7h2z"/></g> :
+   <path stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d={lines[name]}/>}
+</svg>
