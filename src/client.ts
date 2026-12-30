@@ -1,8 +1,6 @@
 const root = document.documentElement;
 const get = (id: string) => document.getElementById(id)!;
 const header = get('header'), mode = get('mode'), menu = get('menu');
-const nav = Array.from(document.querySelectorAll<HTMLAnchorElement>('nav a'));
-const sections = nav.map(a => get(a.hash.slice(1)));
 function setTheme() {
   const dark = root.dataset.mode === 'dark';
   mode.setAttribute('aria-label', dark ? '切换到日间模式' : '切换到夜间模式');
@@ -34,67 +32,45 @@ header.addEventListener('focusout', e => {
   if (e.relatedTarget instanceof Node && !header.contains(e.relatedTarget)) setMenu(false);
 });
 window.matchMedia('(max-width:720px)').onchange = () => setMenu(false);
-function track() {
-  header.classList.toggle('floating', window.scrollY > 14);
-  let active = 0;
-  sections.forEach((el,i) => { if (el.getBoundingClientRect().top <= header.offsetHeight+35) active = i; });
-  if (window.scrollY + innerHeight >= root.scrollHeight-3 && window.scrollY>0) {
-    active = location.hash === '#notes' ? 2 : 3;
-  }
-  nav.forEach((a,i) => {
-    if (i === active) a.setAttribute('aria-current','location');
-    else a.removeAttribute('aria-current');
-  });
-}
-window.addEventListener('scroll',track,{passive:true});
-window.addEventListener('resize',track);
-track();
 
-// A dialog has a shareable URL. Follow links inside it without stacking modals.
-const dialogs = Array.from(document.querySelectorAll<HTMLDialogElement>('dialog'));
-function targetDialog(hash: string) {
-  return dialogs.find(item => '#' + item.id === hash);
+const home = document.body.dataset.page === 'home';
+const homeLink = document.querySelector<HTMLAnchorElement>('[data-nav="home"]')!;
+const aboutLink = document.querySelector<HTMLAnchorElement>('[data-nav="about"]')!;
+
+function track() {
+  header.classList.toggle('floating', window.scrollY > 14 || !document.querySelector('.hero'));
+  if (!home) return;
+  const atEnd = window.scrollY + innerHeight >= root.scrollHeight - 3;
+  const about = atEnd && (window.scrollY > 0 || ['#about', '#contact'].includes(location.hash));
+  if (about) {
+    aboutLink.setAttribute('aria-current', 'location');
+    homeLink.removeAttribute('aria-current');
+  } else {
+    homeLink.setAttribute('aria-current', 'page');
+    aboutLink.removeAttribute('aria-current');
+  }
 }
-function syncDialog() {
-  const next = targetDialog(location.hash);
-  for (const dlg of dialogs) {
-    if (dlg.open && dlg !== next) dlg.close();
+function syncPage() {
+  // Keep existing bookmarks to the two sections usable.
+  if (home && (location.hash === '#projects' || location.hash === '#notes')) {
+    const link = document.querySelector<HTMLAnchorElement>('[data-nav="' + location.hash.slice(1) + '"]')!;
+    location.replace(link.href);
+    return;
   }
-  if (next && !next.open) {
-    next.showModal();
-    next.scrollTop = 0;
-  }
+  try { root.dataset.mode = localStorage.getItem('sinccy-mode') === 'dark' ? 'dark' : 'light'; } catch {}
+  setTheme();
+  setMenu(false);
   track();
 }
-function dismiss() {
-  if (history.state?.overlay) history.back();
-  else {
-    history.replaceState(null,'',location.pathname + location.search);
-    syncDialog();
-  }
-}
-for (const dlg of dialogs) {
-  dlg.querySelector<HTMLButtonElement>('.close')!.onclick = dismiss;
-  dlg.addEventListener('cancel', e => { e.preventDefault(); dismiss(); });
-  dlg.onclick = e => { if (e.target === dlg) dismiss(); };
-}
-for (const link of document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')) {
-  if (!targetDialog(link.hash)) continue;
-  link.onclick = e => {
-    if (e.ctrlKey || e.shiftKey || e.metaKey || e.altKey || e.button !== 0) return;
-    e.preventDefault();
-    if (targetDialog(location.hash)) history.replaceState(history.state,'',link.hash);
-    else history.pushState({overlay:true},'',link.hash);
-    syncDialog();
-  };
-}
-window.addEventListener('hashchange',syncDialog);
-window.addEventListener('popstate',syncDialog);
-syncDialog();
+window.addEventListener('scroll', track, { passive: true });
+window.addEventListener('resize', track);
+window.addEventListener('pageshow', syncPage);
+window.addEventListener('hashchange', syncPage);
+syncPage();
 
-const copy = get('copy');
+const copy = document.getElementById('copy');
 let reset: number;
-copy.onclick = async () => {
+if (copy) copy.onclick = async () => {
   const feedback = get('feedback');
   try {
     await navigator.clipboard.writeText(copy.dataset.address!);

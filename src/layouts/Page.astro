@@ -1,0 +1,76 @@
+---
+import '@fontsource/pixelify-sans/latin-700.css';
+import '../styles/main.css';
+import { profile, sections, sectionURL, base, type Section } from '../data/site';
+import Icon from '../components/Icon.astro';
+
+interface Props {
+  active: 'home' | Section['id'];
+  title: string;
+  description?: string;
+}
+const { active, title, description = profile.tagline } = Astro.props;
+const pageTitle = active === 'home' ? profile.name + ' · ' + title : title + ' · ' + profile.name;
+const page = new URL(Astro.url.pathname, Astro.site);
+const nav = [
+  { id: 'home', label: '首页', href: base },
+  ...sections.map(s => ({ id: s.id, label: s.label, href: sectionURL(s) })),
+  { id: 'about', label: '关于我', href: base+'#about' },
+];
+const year = new Date().getFullYear();
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#a8e4ff" />
+    <link rel="canonical" href={page} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={new URL(base+'images/day.webp', Astro.site)} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={page} />
+    <link rel="icon" type="image/svg+xml" href={base+'cat.svg'} />
+    <script is:inline>
+      try {
+        if (localStorage.getItem('sinccy-mode') === 'dark') document.documentElement.dataset.mode = 'dark';
+      } catch {}
+    </script>
+  </head>
+  <body id="top" data-page={active}>
+    <a class="skip" href="#main">跳到正文</a>
+    <header id="header">
+      <div class="wrap topbar">
+        <a class="brand" href={base} aria-label={profile.name+' 首页'}>
+          <img src={base+'cat.svg'} width="36" height="33" alt="" />{profile.name}
+        </a>
+        <nav aria-label="主页导航" id="nav">
+          {nav.map(({ id, label, href }) => (
+            <a href={href} data-nav={id} aria-current={id===active ? 'page' : undefined}>{label}</a>
+          ))}
+        </nav>
+        <div class="tools">
+          <a href={profile.github} target="_blank" rel="noreferrer" aria-label="GitHub 个人主页" class="tool"><Icon name="github" size={22}/></a>
+          <button id="mode" type="button" class="tool" aria-label="切换到夜间模式">
+            <span class="in-day"><Icon name="moon" size={23}/></span>
+            <span class="in-night"><Icon name="sun" size={23}/></span>
+          </button>
+          <button type="button" class="tool" id="menu" aria-label="展开导航" aria-controls="nav" aria-expanded="false"><Icon name="menu" size={23}/><Icon name="close" size={23}/></button>
+        </div>
+      </div>
+    </header>
+    <main id="main"><slot /></main>
+    <footer class="wrap">
+      <span>© {year} {profile.name}</span>
+      {active === 'home'
+        ? <a href="#top">回到顶部 <Icon name="up" size={16}/></a>
+        : <a href={base}>返回首页 <Icon name="arrow" size={16}/></a>}
+    </footer>
+    <script>
+      import '../client';
+    </script>
+  </body>
+</html>

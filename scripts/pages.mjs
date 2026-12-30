@@ -1,5 +1,6 @@
 /**
- * Package the static output as a single, offline HTML preview.
+ * Keep the landing page at the requested filename. Every other page gets
+ * its own HTML file with embedded resources, navigable directly over file://.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -7,8 +8,19 @@ import { fileURLToPath } from 'node:url';
 
 const here = fileURLToPath(new URL('../', import.meta.url));
 const output = path.join(here, 'dist');
-const read = name => fs.readFileSync(path.join(output, name));
-const type = { '.woff2': 'font/woff2', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
+const target = path.resolve(process.argv[3] || 'dist/offline.html');
+const { dir, name } = path.parse(target);
+const pagesDir = path.join(dir, name + '-pages');
+const type = {
+  '.woff2': 'font/woff2', '.webp': 'image/webp', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.avif': 'image/avif',
+};
+
+function read(file) {
+  const fullPath = path.join(output, file);
+  if (!fullPath.startsWith(output + path.sep)) throw new Error('Invalid resource: ' + file);
+  return fs.readFileSync(fullPath);
+}
 
 function dataURL(file) {
   const mime = type[path.extname(file)];
@@ -16,21 +28,45 @@ function dataURL(file) {
   return 'data:' + mime + ';base64,' + read(file).toString('base64');
 }
 
-let html = read('index.html').toString();
-if (!html.includes('src="/images/day.webp"')) {
+if (process.env.BASE_PATH?.replaceAll('/', '')) {
   throw new Error('This command packages the root domain. Clear BASE_PATH and rebuild.');
 }
-html = html.replace(/<link rel="stylesheet" href="(\/[^"]+)">/g, (_, file) => {
-  const css = read(file).toString().replace(/url\(["']?(\/[^)"']+\.woff2)["']?\)/g, (_, f) => 'url(' + dataURL(f) + ')');
-  return '<style>' + css + '</style>';
-});
-html = html.replace(/<script type="module" src="(\/[^"]+)"><\/script>/g,
-  (_, file) => '<script type="module">' + read(file).toString() + '</script>');
-html = html.replace(/(src|href)="\/(cat\.svg|images\/[a-z]+\.webp)"/g, (_, attr, name) =>
-  attr + '="' + dataURL(name) + '"');
-if (html.includes('/_astro/')) throw new Error('Unresolved build assets in index.html');
+
+// Collect the site routes before writing anything. Skip previous offline builds.
+const routes = new Map([['/', target]]);
+for (const section of ['projects', 'notes']) {
+  for (const file of fs.globSync(section + '/**/index.html', { cwd: output })) {
+    const route = '/' + file.split(path.sep).join('/').slice(0, -'index.html'.length);
+    routes.set(route, path.join(pagesDir, file));
+  }
+}
+
+function localLink(from, href) {
+  const [, pathname, suffix] = href.match(/^([^?#]*)(.*)$/);
+  const route = decodeURIComponent(pathname).replace(/(?:\/index\.html|\/)?$/, '/');
+  const destination = routes.get(route);
+  if (!destination) return href;
+  if (destination === from && suffix.startsWith('#')) return suffix;
+  const relative = path.relative(path.dirname(from), destination);
+  return relative.split(path.sep).map(encodeURIComponent).join('/') + suffix;
+}
+
 const license = read('Pixelify-Sans-OFL.txt').toString().replaceAll('--', '- -');
-html = html.replace('</head>', '<!--\n' + license + '\n--></head>');
-const target = path.resolve(process.argv[3] || 'dist/offline.html');
-fs.writeFileSync(target, '<!-- Generated from src/ by npm run offline. -->\n' + html);
-console.log('Saved', target);
+for (const [route, destination] of routes) {
+  let html = read(route + 'index.html').toString();
+  html = html.replace(/(<a\b[^>]*?\shref=")(\/(?!\/)[^"]*)"/g,
+    (_, before, href) => before + localLink(destination, href) + '"');
+  html = html.replace(/<link rel="stylesheet" href="(\/[^"]+)">/g,
+    (_, file) => '<style>' + read(file).toString() + '</style>');
+  html = html.replace(/url\(["']?(\/(?!\/)[^)"']+)["']?\)/g,
+    (_, file) => 'url(' + dataURL(file) + ')');
+  html = html.replace(/<script type="module" src="(\/[^"]+)"><\/script>/g,
+    (_, file) => '<script type="module">' + read(file).toString() + '</script>');
+  html = html.replace(/(src|href)="(\/(?!\/)[^"]+\.(?:svg|webp|png|jpe?g|avif|woff2))"/gi,
+    (_, attr, file) => attr + '="' + dataURL(file) + '"');
+  if (html.includes('/_astro/')) throw new Error('Unresolved build assets in ' + route);
+  html = html.replace('</head>', '<!--\n' + license + '\n--></head>');
+  fs.mkdirSync(path.dirname(destination), { recursive: true });
+  fs.writeFileSync(destination, '<!-- Generated from src/ by npm run offline. -->\n' + html);
+  console.log('Saved', destination);
+}

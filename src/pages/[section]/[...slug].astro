@@ -1,0 +1,59 @@
+---
+import { profile, sections, sectionURL, type Section } from '../../data/site';
+import { entriesFor, type Entry } from '../../data/entries';
+import Page from '../../layouts/Page.astro';
+import Icon from '../../components/Icon.astro';
+import Scene from '../../components/Scene.astro';
+
+export function getStaticPaths() {
+  return sections.flatMap(section => {
+    const entries = entriesFor(section);
+    return [
+      { params: { section: section.id, slug: undefined }, props: { section, entries } },
+      ...entries.map(entry => ({
+        params: { section: section.id, slug: entry.slug }, props: { section, entry }
+      })),
+    ];
+  });
+}
+
+interface Props { section: Section; entries?: Entry[]; entry?: Entry }
+const { section, entries = [], entry } = Astro.props;
+const Content = entry?.Content;
+---
+<Page active={section.id} title={entry?.title ?? section.label} description={entry?.summary || section.label + ' · ' + profile.name}>
+  {entry && Content ? (
+    <article class="article wrap">
+      <a href={sectionURL(section)} class="back"><Icon name="arrow" size={18}/>返回{section.label}列表</a>
+      <h1>{entry.title}</h1>
+      {entry.category && <p class="category">{entry.category}</p>}
+      <div class="reading"><Content /></div>
+    </article>
+  ) : (
+    <div class:list={['library', {empty: !entries.length}]}>
+      <section class="hero" aria-labelledby="section-title">
+        <Scene />
+        <div class="wrap">
+          <div class="hello">
+            <h1 id="section-title" class="greeting"><Icon name={section.icon} size={32}/>{section.label}</h1>
+            <div class="display-name" lang="en" aria-hidden="true">{section.name}<span class="caret"></span></div>
+            {!entries.length && <p class="tagline">{section.empty}</p>}
+          </div>
+        </div>
+      </section>
+      {entries.length > 0 && (
+        <ul class="wrap entries">
+          {entries.map(item => (
+            <li><a href={item.href}>
+              <div>
+                <h2>{item.title}</h2>
+                {item.summary && <p>{item.summary}</p>}
+              </div>
+              <Icon name="arrow" size={21}/>
+            </a></li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )}
+</Page>
