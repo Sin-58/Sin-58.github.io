@@ -10,6 +10,7 @@
 html {scroll-behavior:smooth;scroll-padding-top:var(--bar)}
 body {margin:0;color:var(--text);background:var(--page);font:16px/1.68 'Segoe UI','PingFang SC','Microsoft YaHei',system-ui,sans-serif;-webkit-font-smoothing:antialiased;min-height:100svh;display:flex;flex-direction:column}
 main {flex:1}
+body:not([data-page=home]) {min-height:calc(100dvh + var(--sky-travel,0px))}
 h1,h2,h3,p,ul {margin:0}
 h2,h3 {line-height:1.45}
 a {color:inherit;text-decoration:none}
@@ -50,6 +51,16 @@ nav a[aria-current]:after,nav a:hover:after {transform:scaleX(1)}
 .sky:after {content:'';background:linear-gradient(180deg,#06112675,#061c4059 53%,#0c27441f 100%)}
 .sky:not(.landing):after {background:#01183466}
 .sky:not(.landing) img {object-position:50% 60%}
+.sky.scrolling {
+ --fade:0;position:sticky;top:0;pointer-events:none;
+ opacity:calc(1 - var(--fade));
+ mask-image:linear-gradient(#000 calc(100% - 100% * var(--fade)),transparent 100%)
+}
+.sky.scrolling + .wrap {position:relative}
+.sky.scrolling .mast {
+ transform:translateY(calc(-.25 * var(--sky-travel) * var(--fade)));
+ opacity:calc(1 - 2 * var(--fade))
+}
 .mast {padding:26px 18px 0;text-shadow:0 2px 14px #01183470}
 .mast h1 {font:600 clamp(40px,3.7vw,58px)/1.25 var(--title);letter-spacing:-.018em}
 .landing h1 {font-size:clamp(53px,4.7vw,75px)}
@@ -184,5 +195,7 @@ nav a[aria-current]:after,nav a:hover:after {transform:scaleX(1)}
 }
 @media(prefers-reduced-motion:reduce) {
  html {scroll-behavior:auto}
+ .sky.scrolling {position:relative}
+ .sky.scrolling .mast {transform:none}
  *,*::after,*::before {transition:none!important;animation:none!important}
 }

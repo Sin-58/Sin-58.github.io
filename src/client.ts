@@ -33,8 +33,24 @@ header.addEventListener('focusout', e => {
 });
 window.matchMedia('(max-width:720px)').onchange = () => setMenu(false);
 
+const sky = document.querySelector<HTMLElement>('.sky:not(.landing)');
+const section = document.querySelector<HTMLElement>('.sky:not(.landing) + .wrap');
+let fadeDistance = 0;
+
+function measureSky() {
+  if (!sky || !section) return;
+  // Even an empty list should be able to scroll up to the fixed header.
+  fadeDistance = Math.max(1, section.offsetTop - header.offsetHeight);
+  document.body.style.setProperty('--sky-travel', fadeDistance + 'px');
+  sky.classList.add('scrolling');
+}
+
 function track() {
   header.classList.toggle('floating', window.scrollY > 24);
+  if (sky && fadeDistance) {
+    const progress = Math.min(1, Math.max(0, window.scrollY / fadeDistance));
+    sky.style.setProperty('--fade', String(progress));
+  }
 }
 function syncPage() {
   if (document.body.dataset.page === 'home' && ['#projects','#notes','#blog'].includes(location.hash)) {
@@ -45,8 +61,13 @@ function syncPage() {
   try { root.dataset.mode = localStorage.getItem('sinccy-mode') === 'dark' ? 'dark' : 'light'; } catch {}
   setTheme();
   setMenu(false);
+  measureSky();
   track();
 }
+window.addEventListener('resize', () => {
+  measureSky();
+  track();
+});
 window.addEventListener('scroll', track, {passive:true});
 window.addEventListener('pageshow',syncPage);
 window.addEventListener('hashchange',syncPage);
