@@ -6,7 +6,7 @@ import Moon from '@lucide/astro/icons/moon';
 import Sun from '@lucide/astro/icons/sun';
 import Menu from '@lucide/astro/icons/menu';
 import X from '@lucide/astro/icons/x';
-import Orbit from '@lucide/astro/icons/orbit';
+import BrandIcon from '../components/BrandIcon.astro';
 import ArrowUp from '@lucide/astro/icons/arrow-up';
 import User from '@lucide/astro/icons/user-round';
 import Folder from '@lucide/astro/icons/folder';
@@ -55,7 +55,7 @@ const nav = [
     <a class="skip" href="#main">跳到正文</a>
     <header id="header">
       <div class="topbar">
-        <a class="brand" href={base} aria-label="Sinccy 首页"><Orbit size={27} stroke-width={1.65}/>{profile.name}</a>
+        <a class="brand" href={base} aria-label="Sinccy 首页"><BrandIcon />{profile.name}</a>
         <nav aria-label="主页导航" id="nav">
           {nav.map(({ id, label, href, icon: Symbol }) => (
             <a href={href} data-nav={id} aria-current={id===active ? 'page' : undefined}><Symbol size={17}/>{label}</a>
