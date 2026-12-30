@@ -55,7 +55,8 @@ nav a[aria-current]:after,nav a:hover:after {transform:scaleX(1)}
 .landing h1 {font-size:clamp(53px,4.7vw,75px)}
 .compact h1 {font-family:inherit;line-height:1.35;font-size:35px;letter-spacing:.04em}
 .mast p {font-weight:500;margin-top:13px;font-size:17px;letter-spacing:.12em}
-.layout {display:grid;grid-template-columns:288px minmax(0,1fr);gap:30px;align-items:start;margin-top:38px}
+.layout,.section-content {margin-top:38px}
+.layout {display:grid;grid-template-columns:288px minmax(0,1fr);gap:30px;align-items:start}
 .paper {background:var(--paper);border-radius:16px;box-shadow:var(--shadow);border:1px solid color-mix(in srgb,var(--line) 78%,transparent)}
 .profile {padding:31px 25px 33px;text-align:center;position:sticky;top:calc(var(--bar) + 18px)}
 .avatar {border-radius:50%;margin:auto;box-shadow:0 0 0 4px var(--paper),0 2px 18px #00183121;object-fit:cover}
@@ -123,7 +124,6 @@ nav a[aria-current]:after,nav a:hover:after {transform:scaleX(1)}
  .profile-name p {font-size:14px}
  .bio {font-size:15px;line-height:1.7}
  .socials {grid-column:1/-1;display:flex;align-items:center;gap:26px;padding-top:9px;margin-top:11px}
- body:not([data-page=home]) .profile {order:2}
  nav {gap:21px}
  .tools,.topbar {gap:13px}
  .sky.landing {height:340px}
@@ -150,7 +150,8 @@ nav a[aria-current]:after,nav a:hover:after {transform:scaleX(1)}
  .mast h1 {font-size:36px}
  .compact h1 {font-size:26px}
  .mast p {font-size:14px;letter-spacing:.06em;margin-top:10px}
- .layout {margin-top:20px;gap:18px}
+ .layout,.section-content {margin-top:20px}
+ .layout {gap:18px}
  .paper {border-radius:13px}
  .profile {padding:18px 17px 12px;gap:6px 15px}
  .profile-name {display:block}

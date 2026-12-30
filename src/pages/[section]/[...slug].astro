@@ -2,7 +2,6 @@
 import { base, sections, sectionURL, type Section } from '../../data/site';
 import { entriesFor, type Entry } from '../../data/entries';
 import Page from '../../layouts/Page.astro';
-import Profile from '../../components/Profile.astro';
 import Arrow from '@lucide/astro/icons/arrow-right';
 import Back from '@lucide/astro/icons/arrow-left';
 
@@ -24,8 +23,7 @@ const Content = entry?.Content;
 ---
 <Page active={section.id} title={section.name} description={entry?.summary || section.summary}>
   <p slot="subtitle">{section.summary}</p>
-  <div class="wrap layout">
-    <Profile />
+  <div class="wrap section-content">
     <article class="paper panel">
       {entry && Content ? (
         <>
