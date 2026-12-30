@@ -1,4 +1,4 @@
-import { account, login, logout, sendLoginLink, redeemLoginLink, setPassword, watchSession, configured, listPosts, getPost, getReaders, getImage, deletePost, savePost, type Post, type Draft, type Account } from './api';
+import { account, login, logout, sendLoginLink, redeemLoginLink, setPassword, watchSession, configured, listPosts, getPost, unlockPost, getReaders, getImage, deletePost, savePost, type Post, type Draft, type Account } from './api';
 import { calendar } from './calendar';
 
 const host = document.querySelector<HTMLElement>('.journal')!;
@@ -15,7 +15,7 @@ const today = () => {
   return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 };
 const dateKey = (text:string|null) => /^\d{4}-\d\d-\d\d$/.test(text || '') ? text! : '';
-const visibility = {private:'仅自己',shared:'指定读者',public:'公开'};
+const visibility = {private:'仅自己',shared:'指定读者',password:'凭密码阅读',public:'公开'};
 const message = (x:unknown) => x instanceof Error ? x.message : '网络连接失败，请稍后重试。';
 const itemURL = (key:string) => url+'post/?id='+encodeURIComponent(key);
 const editURL = (key:string) => url+'edit/'+(key?'?id='+encodeURIComponent(key):'');
@@ -193,9 +193,56 @@ function timeline(posts: Post[],user:Account|null) {
   display(selected);
 }
 
+function readingPassword(inputId:string,buttonId:string) {
+  const input=el<HTMLInputElement>(inputId);
+  const toggle=el<HTMLButtonElement>(buttonId);
+  function reveal(visible:boolean) {
+    input.type=visible?'text':'password';
+    toggle.textContent=visible?'隐藏':'显示';
+    toggle.setAttribute('aria-label',toggle.textContent+'阅读密码');
+  }
+  function clear(){input.value='';reveal(false);}
+  toggle.onclick=()=>reveal(input.type==='password');
+  clear();
+  window.addEventListener('pagehide',clear);
+  return {input,reveal,clear};
+}
+function validReadingPassword(value:string) {
+  const size=[...value].length;
+  return !!value.trim() && size>=8 && size<=64;
+}
+const passwordLengthError='阅读密码应为 8 至 64 个字符。';
+
 async function read(user:Account|null) {
   const post=await getPost(id);
-  if(!post) return gate('这篇日记不存在，或当前账号没有阅读权限。',!user);
+  if(post)return showPost(post,!!user?.owner);
+  gate(user?'请输入作者分享的阅读密码。':'请输入作者分享的阅读密码，或使用已获授权的账号登录。',!user);
+  const form=el<HTMLFormElement>('unlock-form');
+  const submit=el<HTMLButtonElement>('unlock');
+  const error=form.querySelector('.form-error')!;
+  const password=readingPassword('unlock-password','show-unlock-password');
+  form.oninput=()=>{error.textContent='';};
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    if(submit.disabled)return;
+    if(!validReadingPassword(password.input.value)){
+      error.textContent=passwordLengthError;password.input.focus();return;
+    }
+    submit.disabled=password.input.readOnly=true;
+    submit.textContent='正在验证…';error.textContent='';
+    try {
+      const result=await unlockPost(id,password.input.value);
+      password.clear();show('gate',false);
+      showPost(result.post,false,result.ticket);
+    } catch(err) {
+      error.textContent=message(err);
+      submit.disabled=password.input.readOnly=false;
+      submit.textContent='阅读日记';password.input.select();
+    }
+  };
+}
+
+function showPost(post:Post,owner:boolean,ticket?:string) {
   show('article');
   set('post-title',post.title);
   set('post-date',post.entry_date);
@@ -213,10 +260,10 @@ async function read(user:Account|null) {
     const image=document.createElement('img');
     image.alt='日记配图 '+(index+1);
     slot.textContent='图片加载中…';
-    getImage(path).then(blob=>{image.src=toURL(blob);slot.replaceChildren(image);})
+    getImage(path,ticket).then(blob=>{image.src=toURL(blob);slot.replaceChildren(image);})
       .catch(err=>{slot.textContent=message(err);});
   }
-  if(!user?.owner)return;
+  if(!owner)return;
   show('manage');
   link('edit',editURL(post.id));
   el('delete').onclick=()=>{show('confirm');el('cancel-delete').focus();};
@@ -251,16 +298,58 @@ async function edit(user:Account|null) {
   const keep=[...original.images], files:File[]=[];
   const previews = new Map<string|File,string>();
   const scope=field('visibility');
+  const password=readingPassword('read-password','show-password');
+  const copyPassword=el<HTMLButtonElement>('copy-password');
+  let copyHint:number;
+  const resetCopy=()=>{
+    window.clearTimeout(copyHint);
+    copyPassword.textContent='复制密码';
+    copyPassword.disabled=!validReadingPassword(password.input.value);
+  };
+  password.input.oninput=resetCopy;
+  copyPassword.onclick=async()=>{
+    if(!validReadingPassword(password.input.value))return;
+    try{
+      await navigator.clipboard.writeText(password.input.value);
+      copyPassword.textContent='已复制';
+    }catch{
+      password.reveal(true);password.input.select();
+      copyPassword.textContent='请手动复制';
+    }
+    copyHint=window.setTimeout(resetCopy,2200);
+  };
+  const canKeepPassword=original.visibility==='password';
+  if(canKeepPassword)password.input.placeholder='留空保留原密码';
+  el('generate-password').onclick=()=>{
+    const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    const bytes=crypto.getRandomValues(new Uint8Array(16));
+    password.input.value=Array.from(bytes,n=>alphabet[n&63]).join('');
+    password.reveal(true);password.input.select();resetCopy();
+    dirty=true;error.textContent='';
+  };
   field('title').value=original.title;field('date').value=original.entry_date;
   field('body').value=original.body;scope.value=original.visibility;
   field('readers').value=original.readers.join(', ');
   set('editor-heading',id?'编辑日记':'新日记');
+  const scopeHints={
+    private:'只有你能看到这篇日记和图片。',
+    shared:'请填写已开通日记账号的邮箱。仅你和这些读者可见，不会自动发信。',
+    password:(canKeepPassword?'留空保留原密码，或输入 8 至 64 个字符更换密码。':'凭链接和阅读密码即可查看，无需账号。')+
+      '请勿使用账号密码。先记下阅读密码，保存后可复制链接。建议分开发送。',
+    public:'所有访客都能阅读正文和查看图片。',
+  };
+  const saveLabels={private:'私密保存',shared:'保存并分享',password:'保存日记',public:'公开发布'};
   function renderScope() {
-    show('access',scope.value==='shared');
-    field('readers').required=scope.value==='shared';
-    set('access-hint',scope.value==='private'?'只有你能看到这篇日记和图片。':scope.value==='shared'?'请填写已开通日记账号的邮箱。仅你和这些读者可见，不会自动发信。':'所有访客都能阅读正文和查看图片。');
-    set('save',scope.value==='public'?'公开发布':scope.value==='shared'?'保存并分享':'私密保存');
-    set('save-hint',visibility[scope.value as Post['visibility']]);
+    const choice=scope.value as Post['visibility'];
+    show('access',choice==='shared');
+    field('readers').required=choice==='shared';
+    show('reading-access',choice==='password');
+    password.input.disabled=choice!=='password';
+    if(choice!=='password')password.clear();
+    resetCopy();
+    set('access-hint',scopeHints[choice]);
+    set('save',saveLabels[choice]);
+    set('save-hint',visibility[choice]);
   }
   const count=()=>set('counter',(keep.length+files.length)+' / 12 张 · '+field('body').value.length+' 字');
   function images() {
@@ -318,12 +407,18 @@ async function edit(user:Account|null) {
     if(scope.value==='shared' && (!readers.length || readers.length>50 || readers.some(x=>!/^\S+@[^@\s]+\.[^@\s]+$/.test(x)))){
       preview(false);error.textContent='请填写 1 至 50 个有效邮箱。';field('readers').focus();return;
     }
-    const draft={...original, title:field('title').value,entry_date:field('date').value,body:field('body').value,
+    const draft:Draft={...original, title:field('title').value,entry_date:field('date').value,body:field('body').value,
       visibility:scope.value as Post['visibility'],readers,images:keep};
+    if(draft.visibility==='password'&&(!canKeepPassword||password.input.value)){
+      if(!validReadingPassword(password.input.value)){
+        preview(false);error.textContent=passwordLengthError;password.input.focus();return;
+      }
+      draft.readPassword=password.input.value;
+    }
     error.textContent='';controls.disabled=true;set('save','正在保存…');
     try {
       const saved=await savePost(draft,files);
-      dirty=false;location.replace(itemURL(saved.id));
+      password.clear();dirty=false;location.replace(itemURL(saved.id));
     }catch(err){controls.disabled=false;error.textContent=message(err);renderScope();}
   };
   renderScope();images();show('editor');

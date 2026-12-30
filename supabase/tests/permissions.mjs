@@ -1,11 +1,13 @@
 // All identities and service tables in this test are simulated in RAM.
 // Run with Node 24 plus @electric-sql/pglite. No project credentials are used.
 import { PGlite } from '@electric-sql/pglite';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 
-const db = new PGlite();
+const db = new PGlite({ extensions: { pgcrypto } });
 const migration = fs.readFileSync(new URL('../migrations/202612300001_diary.sql', import.meta.url), 'utf8');
+const passwordMigration = fs.readFileSync(new URL('../migrations/202612300002_read_password.sql', import.meta.url), 'utf8');
 const owner = crypto.randomUUID(), reader = crypto.randomUUID(), other = crypto.randomUUID();
 const id = crypto.randomUUID();
 const path = id + '/' + crypto.randomUUID() + '.webp';
@@ -29,6 +31,128 @@ const countPosts = () => scalar('select count(*)::int from public.diary_posts');
 const countPhotos = () => scalar('select count(*)::int from storage.objects');
 const list = () => scalar('select public.diary_readers($1)',[id]);
 const del = v => scalar('select public.diary_delete($1,$2)',[id,v]);
+const savePassword = (version, password, title = 'Locked journal', images = [path]) =>
+  scalar("select public.diary_save_password($1,$2,'Protected body','2026-12-31','password',$3,'{}',$4,$5)",
+    [id,title,images,version,password]);
+const unlock = (password, post = id) => scalar('select public.diary_unlock($1,$2)',[post,password]);
+const photoAllowed = (photo, ticket) => scalar('select public.diary_photo_allowed($1,$2)',[photo,ticket]);
+
+async function checkPasswordPosts() {
+  // Synthetic passwords are scoped to the in-memory database, never real accounts.
+  const initial = crypto.randomUUID(), changed = '海边的冬日手记。'.repeat(8);
+  await actAs(owner);
+  await op('object.upload');
+  await upload(path);
+  await upload(draft);
+  await reject(save(0,'password'),'22023');
+  await reject(savePassword(0,''),'22023');
+  await reject(savePassword(0,'short'),'22023');
+  await reject(savePassword(0,' '.repeat(8)),'22023');
+  await reject(savePassword(0,'x'.repeat(65)),'22023');
+  const saved = await savePassword(0,initial);
+  assert.equal(saved.visibility,'password');
+  assert.equal(saved.version,1);
+  assert.equal(await countPosts(),1);
+  assert.deepEqual(await list(),[]);
+  assert.deepEqual(Object.keys(saved).sort(), [
+    'body','created_at','entry_date','id','images','title','updated_at','version','visibility',
+  ]);
+  for(const person of [null,reader,other]) {
+    await actAs(person);
+    assert.equal(await countPosts(),0);
+    assert.equal(await countPhotos(),0);
+    await reject(savePassword(1,changed));
+    await reject(sql('select * from diary_private.post_passwords'));
+    await reject(sql('select * from diary_private.photo_tickets'));
+    assert.equal(await photoAllowed(path,''),false);
+    assert.equal(await photoAllowed(path,crypto.randomUUID()),false);
+  }
+
+  await actAs(null);
+  assert.equal(await unlock(initial,crypto.randomUUID()),null);
+  assert.equal(await unlock('wrong-password'),null);
+  const first = await unlock(initial);
+  assert.deepEqual(first.post,saved);
+  assert.ok(first.ticket);
+  assert.equal(await photoAllowed(path,first.ticket),true);
+  assert.equal(await photoAllowed(draft,first.ticket),false);
+  assert.equal(await countPosts(),0);
+  assert.equal(await countPhotos(),0);
+  await actAs(reader);
+  const second = await unlock(initial);
+  assert.deepEqual(second.post,saved);
+  assert.notEqual(second.ticket,first.ticket);
+  assert.equal(await photoAllowed(path,second.ticket),true);
+
+  // A rejected edit must not invalidate existing grants. Successful edits do.
+  await actAs(owner);
+  await reject(savePassword(2,changed),'40001');
+  await actAs(null);
+  assert.equal(await photoAllowed(path,first.ticket),true);
+  await actAs(owner);
+  const edit = await savePassword(1,'','Revised');
+  assert.equal(edit.version,2);
+  await actAs(null);
+  assert.equal(await photoAllowed(path,first.ticket),false);
+  assert.equal(await photoAllowed(path,second.ticket),false);
+  const afterEdit = await unlock(initial);
+  assert.deepEqual(afterEdit.post,edit);
+  assert.equal(await photoAllowed(path,afterEdit.ticket),true);
+
+  await actAs(owner);
+  const rotated = await savePassword(2,changed);
+  await actAs(reader);
+  assert.equal(await photoAllowed(path,afterEdit.ticket),false);
+  assert.equal(await unlock(initial),null);
+  const current = await unlock(changed);
+  assert.deepEqual(current.post,rotated);
+  assert.equal(await photoAllowed(path,current.ticket),true);
+  // Model five minutes passing without waiting in real time.
+  await db.exec("reset role; update diary_private.photo_tickets set expires_at=now()-interval '1 second'");
+  await actAs(reader);
+  assert.equal(await photoAllowed(path,current.ticket),false);
+  const renewed = await unlock(changed);
+  assert.equal(await photoAllowed(path,renewed.ticket),true);
+  await actAs(owner);
+  await save(3);
+  await actAs(null);
+  assert.equal(await unlock(changed),null);
+  assert.equal(await photoAllowed(path,renewed.ticket),false);
+  assert.equal(await countPosts(),0);
+
+  await actAs(owner);
+  await reject(savePassword(4,''),'40001');
+  await savePassword(4,initial);
+  await actAs(null);
+  const beforeDelete = await unlock(initial);
+  assert.equal(await photoAllowed(path,beforeDelete.ticket),true);
+  for (let i=0;i<5;i++) {
+    const result = await unlock('wrong-password');
+    if(i < 4) assert.equal(result,null);
+    else assert.deepEqual(result,{limited:true});
+  }
+  assert.deepEqual(await unlock(initial),{limited:true});
+  await actAs(reader);
+  assert.deepEqual(await unlock(initial),{limited:true});
+  await db.exec("reset role; update diary_private.post_passwords set retry_after=now()-interval '1 second'");
+  await actAs(null);
+  const afterCooldown = await unlock(initial);
+  assert.equal(await photoAllowed(path,afterCooldown.ticket),true);
+  await actAs(owner);
+  assert.deepEqual(await del(5),[path]);
+  await actAs(null);
+  assert.equal(await photoAllowed(path,beforeDelete.ticket),false);
+  assert.equal(await photoAllowed(path,afterCooldown.ticket),false);
+  assert.equal(await unlock(initial),null);
+  await db.exec('reset role');
+  for (const table of ['post_passwords','photo_tickets']) {
+    assert.equal(await scalar('select count(*)::int from diary_private.' + table),0);
+  }
+  await actAs(owner);
+  await op('object.delete_many');
+  assert.equal((await sql('delete from storage.objects')).affectedRows,2);
+  console.log('PASS: password protection, edits, rotation, lockout, photo tickets, revocation and deletion.');
+}
 
 async function run() {
   await db.exec(`
@@ -36,6 +160,8 @@ async function run() {
     create role authenticated;
     create schema auth;
     create schema storage;
+    create schema extensions;
+    create extension pgcrypto with schema extensions;
     grant usage on schema public, storage, auth to anon, authenticated;
     create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz,
       banned_until timestamptz, deleted_at timestamptz);
@@ -55,6 +181,7 @@ async function run() {
   `);
   await sql("insert into auth.users(id,email,email_confirmed_at) values ($1,'stranger@example.test',now())",[other]);
   await db.exec(migration.replace('__DIARY_OWNER_EMAIL__', 'Author@example.test'));
+  await db.exec(passwordMigration);
   await sql("insert into auth.users(id,email) values ($1,'author@example.test'),($2,'friend@example.test')",[owner,reader]);
   for (const person of [null, owner, reader, other]) {
     await actAs(person);
@@ -149,6 +276,7 @@ async function run() {
   await reject(list(),'P0002');
   await op('object.delete_many');
   assert.equal((await sql('delete from storage.objects')).affectedRows,2);
+  await checkPasswordPosts();
   await db.exec("reset role; delete from auth.users where email='author@example.test'");
   const replacement = crypto.randomUUID();
   await sql("insert into auth.users(id,email,email_confirmed_at) values ($1,'author@example.test',now())",[replacement]);

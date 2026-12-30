@@ -5,13 +5,13 @@ export type Post = {
   title: string;
   body: string;
   entry_date: string;
-  visibility: 'private' | 'shared' | 'public';
+  visibility: 'private' | 'shared' | 'password' | 'public';
   images: string[];
   version: number;
   created_at: string;
   updated_at: string;
 };
-export type Draft = Omit<Post, 'created_at' | 'updated_at'> & { readers: string[] };
+export type Draft = Omit<Post, 'created_at' | 'updated_at'> & { readers: string[]; readPassword?: string };
 export type Account = { email: string; owner: boolean };
 
 const endpoint = import.meta.env.PUBLIC_SUPABASE_URL?.trim() ?? '';
@@ -182,10 +182,24 @@ export async function getReaders(id: string): Promise<string[]> {
   return request('读取分享名单失败，请刷新重试。', db => db.rpc('diary_readers', { p_id: id }));
 }
 
-export async function getImage(path: string): Promise<Blob> {
+type Unlock = { post: Post; ticket: string };
+export async function unlockPost(id:string, password:string): Promise<Unlock> {
+  const denied = '阅读密码不正确，或该链接已失效。';
+  if (!validId.test(id) || [...password].length < 8 || [...password].length > 64) throw new Error(denied);
+  const result = await request<Unlock | { limited: true } | null>('暂时无法验证阅读密码，请稍后重试。', db =>
+    db.rpc('diary_unlock', { p_id: id, p_password: password }));
+  if (!result) throw new Error(denied);
+  if ('limited' in result) throw new Error('尝试次数过多，请 1 分钟后再试。');
+  if (result.post?.id !== id || result.post.visibility !== 'password' || !/^[0-9a-f]{64}$/.test(result.ticket)) {
+    throw new Error(denied);
+  }
+  return result;
+}
+
+export async function getImage(path: string, ticket?: string): Promise<Blob> {
   if (!validImage.test(path)) throw new Error('图片路径无效。');
   const image = await request<Blob>('图片不存在或你没有查看权限。', db =>
-    db.functions.invoke<Blob>('diary-image', { body: { path } }));
+    db.functions.invoke<Blob>('diary-image', { body: ticket ? { path, ticket } : { path } }));
   if (!(image instanceof Blob) || !image.size) throw new Error('图片载入失败。');
   return image.slice(0, image.size, 'image/webp');
 }
@@ -251,6 +265,11 @@ export async function savePost(draft: Draft, newFiles: File[]): Promise<Post> {
   newFiles.forEach(validateImage);
   const previous = version ? await getPost(id) : null;
   if (version && previous?.version !== version) throw new DiaryError(conflict, '40001');
+  const pass = draft.readPassword ?? '';
+  if (visibility === 'password' && !(pass === '' && previous?.visibility === 'password') &&
+      (!pass.trim() || [...pass].length < 8 || [...pass].length > 64)) {
+    throw new Error('请设置 8 至 64 个字符的独立阅读密码。');
+  }
   if (keep.some(path => !previous?.images.includes(path))) throw new Error('请重新选择要保留的图片。');
 
   const uploaded: string[] = [];
@@ -266,11 +285,12 @@ export async function savePost(draft: Draft, newFiles: File[]): Promise<Post> {
         }));
     }
     submitted = true;
+    const args = {
+      p_id: id, p_title: title, p_body: body, p_entry_date: entry_date,
+      p_visibility: visibility, p_images: [...keep, ...uploaded], p_readers: readers, p_version: version,
+    };
     const saved = await request<Post>('无法确认保存结果，请刷新核对后再重试。', db =>
-      db.rpc('diary_save', {
-        p_id: id, p_title: title, p_body: body, p_entry_date: entry_date,
-        p_visibility: visibility, p_images: [...keep, ...uploaded], p_readers: readers, p_version: version,
-      }));
+      visibility === 'password' ? db.rpc('diary_save_password', { ...args, p_password: pass }) : db.rpc('diary_save', args));
     await removeUnused(previous?.images.filter(path => !keep.includes(path)) ?? []);
     return saved;
   } catch (error) {

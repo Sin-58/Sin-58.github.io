@@ -26,17 +26,28 @@ Deno.serve(async req => {
     if (typeof path !== 'string' || path.length !== 78 || !objectName.test(path)) return reject();
     const postId = path.split('/')[0];
 
-    // Use a fresh set of headers. The public key and the visitor's own
-    // session are the only credentials used to evaluate diary_posts.
-    const caller = new Headers({ apikey: published });
-    const auth = req.headers.get('Authorization');
-    if (auth && auth !== 'Bearer ' + published) caller.set('Authorization', auth);
-    const result = await fetch(origin + '/rest/v1/diary_posts?select=images&id=eq.' + postId, {
-      headers: caller, redirect: 'error',
-    });
-    if (!result.ok) return reject();
-    const rows = await result.json();
-    if (rows.length !== 1 || !Array.isArray(rows[0]?.images) || !rows[0].images.includes(path)) return reject();
+    if (payload.ticket !== undefined) {
+      // A short-lived, post-specific, revocable ticket authorizes only
+      // the photos attached to the exact version just unlocked.
+      const ticket = payload.ticket;
+      if (typeof ticket !== 'string' || !/^[0-9a-f]{64}$/.test(ticket)) return reject();
+      const result = await fetch(origin + '/rest/v1/rpc/diary_photo_allowed', {
+        method: 'POST', redirect: 'error',
+        headers: { apikey: published, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_path: path, p_ticket: ticket }),
+      });
+      if (!result.ok || await result.json() !== true) return reject();
+    } else {
+      const caller = new Headers({ apikey: published });
+      const auth = req.headers.get('Authorization');
+      if (auth && auth !== 'Bearer ' + published) caller.set('Authorization', auth);
+      const result = await fetch(origin + '/rest/v1/diary_posts?select=images&id=eq.' + postId, {
+        headers: caller, redirect: 'error',
+      });
+      if (!result.ok) return reject();
+      const rows = await result.json();
+      if (rows.length !== 1 || !Array.isArray(rows[0]?.images) || !rows[0].images.includes(path)) return reject();
+    }
 
     // Retrieve exactly the authorized, immutable WebP object. No storage URL,
     // signed access token or upstream cache header is exposed to the browser.

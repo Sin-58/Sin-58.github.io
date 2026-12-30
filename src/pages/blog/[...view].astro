@@ -114,10 +114,25 @@ const { title } = Astro.props;
               <label>谁可以看<select name="visibility">
                 <option value="private">仅自己</option>
                 <option value="shared">指定读者</option>
+                <option value="password">凭密码阅读</option>
                 <option value="public">所有人</option>
               </select></label>
             </div>
             <label id="access" hidden>读者邮箱<textarea rows="2" name="readers" placeholder="多个邮箱用逗号或换行隔开"></textarea></label>
+            <div id="reading-access" hidden>
+              <div class="reading-label">
+                <label for="read-password">阅读密码</label>
+                <div class="password-actions">
+                  <button class="text-link" id="generate-password" type="button">随机生成</button>
+                  <button class="text-link" id="copy-password" aria-live="polite" type="button" disabled>复制密码</button>
+                </div>
+              </div>
+              <div class="reading-input">
+                <input id="read-password" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"
+                  placeholder="8 至 64 个字符" aria-describedby="access-hint" disabled/>
+                <button class="text-link" id="show-password" type="button" aria-controls="read-password">显示</button>
+              </div>
+            </div>
             <p class="hint" id="access-hint"></p>
             <label>正文<textarea name="body" maxlength="100000" rows="10" placeholder="今天发生了什么…" spellcheck="true"></textarea></label>
           </div>
@@ -138,6 +153,17 @@ const { title } = Astro.props;
         </fieldset>
       </form>}
       {view!=='login' && <div id="gate" class="blank" hidden><Lock size={30}/><p id="gate-text"></p>
+        {view==='post' && <form id="unlock-form" method="post" autocomplete="off">
+          <label for="unlock-password">阅读密码</label>
+          <div class="reading-input">
+            <input id="unlock-password" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"
+              placeholder="输入这篇日记的阅读密码" aria-describedby="unlock-hint" required/>
+            <button class="text-link" id="show-unlock-password" type="button" aria-controls="unlock-password">显示</button>
+          </div>
+          <p class="hint" id="unlock-hint">凭密码阅读无需登录。刷新后需重新输入。</p>
+          <p class="form-error" role="alert"></p>
+          <button class="btn primary wide" type="submit" id="unlock">阅读日记</button>
+        </form>}
         <a class="btn" id="sign-in" href={blog+'login/'}><User size={17}/>邮箱登录</a>
       </div>}
       <noscript>需要启用 JavaScript 才能登录和查看日记。</noscript>
