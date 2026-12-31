@@ -148,7 +148,7 @@ if (copy) copy.onclick = async () => {
   window.clearTimeout(reset);
   reset = window.setTimeout(() => {feedback.textContent = '';},3200);
 };
-if (import.meta.env.PUBLIC_SUPABASE_URL && document.body.dataset.page !== 'blog' && location.protocol !== 'file:') {
+if (import.meta.env.PUBLIC_SUPABASE_URL && !['blog','guestbook'].includes(document.body.dataset.page ?? '') && location.protocol !== 'file:') {
   import('./blog/api').then(async api => {
     const update = async () => {
       const user = await api.account().catch(()=>null);

@@ -31,7 +31,7 @@ svg {stroke-width:1.8}
 .topbar {width:min(1340px,91%);height:var(--bar);margin:auto;gap:30px}
 .brand {font:600 25px var(--title);gap:9px;letter-spacing:-.4px}
 nav {margin-left:auto;gap:32px}
-nav a {gap:7px;position:relative;line-height:40px;font-weight:550;font-size:16px}
+nav a {gap:7px;position:relative;line-height:40px;font-weight:550;font-size:16px;white-space:nowrap}
 nav a:after {content:"";position:absolute;bottom:0;width:100%;border-radius:3px;background:currentColor;height:2px;transform:scaleX(0);transition:transform .22s}
 nav a[aria-current]:after,nav a:hover:after {transform:scaleX(1)}
 .tools {gap:17px}
@@ -130,9 +130,13 @@ nav a[aria-current]:after,nav a:hover:after {transform:scaleX(1)}
  .module h2 {font-size:25px}
  .panel {padding:24px}
 }
-@media(max-width:940px) {
+@media(max-width:1040px) {
  nav {gap:21px}
  .tools,.topbar {gap:13px}
+}
+@media(max-width:810px) {
+ nav {gap:12px}
+ nav a {gap:4px;font-size:15px}
 }
 @media(max-width:860px){
  .layout {grid-template-columns:minmax(0,1fr);max-width:700px;gap:22px}
@@ -192,7 +196,7 @@ nav a[aria-current]:after,nav a:hover:after {transform:scaleX(1)}
  .panel-title {font-size:19px;padding-bottom:15px}
  .blank {padding:36px 10px}
 }
-@media(min-width:721px) and (max-width:800px),(max-width:389px){
+@media(min-width:721px) and (max-width:900px),(max-width:389px){
  .account-link {width:36px;height:36px;justify-content:center;padding:0}
  .account-link span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }

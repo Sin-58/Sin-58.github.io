@@ -63,9 +63,10 @@ class DiaryError extends Error {
     super(message);
   }
 }
-async function request<T>(
+export async function request<T>(
   message: string,
   operation: (db: SupabaseClient) => PromiseLike<{ data: T; error: null } | { data: unknown; error: object }>,
+  messages: Record<string, string> = errors,
 ): Promise<T> {
   const db = client();
   try {
@@ -74,7 +75,7 @@ async function request<T>(
     return result.data;
   } catch (error) {
     const code = String((error as {code?: string} | null)?.code ?? '');
-    throw new DiaryError(Object.hasOwn(errors, code) ? errors[code] : message, code);
+    throw new DiaryError(Object.hasOwn(messages, code) ? messages[code] : message, code);
   }
 }
 

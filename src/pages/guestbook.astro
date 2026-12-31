@@ -1,0 +1,17 @@
+---
+import Page from '../layouts/Page.astro';
+import Messages from '../components/Messages.astro';
+---
+<Page active="guestbook" title="Guestbook" description="给 Sinccy 留言，看看访客们写下的话。">
+  <p slot="subtitle">很高兴在这里遇见你。</p>
+  <div class="wrap section-content guestbook">
+    <div class="paper panel">
+      <Messages />
+      <noscript>请启用 JavaScript 后查看和提交留言。</noscript>
+    </div>
+  </div>
+  <script>
+    import { openGuestbook } from '../messages';
+    openGuestbook();
+  </script>
+</Page>

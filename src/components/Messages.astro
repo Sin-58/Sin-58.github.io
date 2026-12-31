@@ -1,0 +1,42 @@
+---
+import Pen from '@lucide/astro/icons/pen-line';
+import Send from '@lucide/astro/icons/send';
+import Inbox from '@lucide/astro/icons/inbox';
+import '../styles/messages.css';
+
+interface Props { diary?: boolean }
+const {diary = false} = Astro.props;
+const noun = diary ? '评论' : '留言';
+---
+<section id="messages" aria-label={diary?'日记评论':'留言板'} hidden={diary}>
+  <form id="message-form" method="post">
+    <div class="message-row">
+      <h3><Pen size={19}/>{diary?'写评论':'写留言'}</h3>
+      <label for="message-name">昵称
+        <input id="message-name" type="text" placeholder="怎么称呼你" autocomplete="nickname" maxlength="24" required disabled/>
+      </label>
+    </div>
+    <textarea id="message-body" aria-label={noun+'内容'} aria-describedby="message-info" rows="4"
+      placeholder={diary?'写下你读完这篇日记的感受…':'想对我说些什么？'} maxlength="500" required disabled></textarea>
+    <div class="message-bottom">
+      <p id="message-info">{diary?'审核通过后，能阅读这篇日记的人可见。':'无需登录，昵称和留言经审核后公开。'}</p>
+      <span id="message-count">0 / 500</span>
+      <button id="message-send" type="submit" class="btn primary" disabled><Send size={16}/>提交{noun}</button>
+    </div>
+    <p id="message-result" role="status"></p>
+  </form>
+  <div class="message-row message-heading">
+    <h3 id="message-title" tabindex="-1">{diary?'读者评论':'访客留言'}</h3>
+    <div id="message-filters" role="group" aria-label="审核状态" hidden>
+      <button type="button" id="message-public" aria-pressed="true">{diary?'已通过':'已公开'}</button>
+      <button type="button" id="message-pending" aria-pressed="false"><Inbox size={16}/>{diary?'本篇待审':'全部待审'}</button>
+    </div>
+  </div>
+  <p id="message-status" role="status">正在加载…</p>
+  <div id="message-list"></div>
+  <div class="message-pages">
+    <button type="button" class="text-link" id="message-prev" hidden>上一页</button>
+    <button type="button" class="text-link" id="message-next" hidden>下一页</button>
+    <button type="button" class="text-link" id="message-retry" hidden>重新加载</button>
+  </div>
+</section>

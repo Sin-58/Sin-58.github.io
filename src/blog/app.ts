@@ -1,5 +1,6 @@
 import { account, login, logout, sendLoginLink, redeemLoginLink, setPassword, watchSession, configured, listPosts, getPost, unlockPost, getOwnerPassword, getReaders, getImage, deletePost, savePost, type Post, type Draft, type Account } from './api';
 import { calendar } from './calendar';
+import { mountMessages } from '../messages';
 
 const host = document.querySelector<HTMLElement>('.journal')!;
 const url = host.dataset.root!;
@@ -304,6 +305,7 @@ async function read(user:Account|null) {
 
 function showPost(post:Post,owner:boolean,ticket?:string) {
   show('article');
+  mountMessages(owner,post.id,ticket);
   set('post-title',post.title);
   set('post-date',post.entry_date);
   set('post-body',post.body);

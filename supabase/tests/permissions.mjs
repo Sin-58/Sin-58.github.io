@@ -9,6 +9,7 @@ const db = new PGlite({ extensions: { pgcrypto } });
 const migration = fs.readFileSync(new URL('../migrations/202612300001_diary.sql', import.meta.url), 'utf8');
 const passwordMigration = fs.readFileSync(new URL('../migrations/202612300002_read_password.sql', import.meta.url), 'utf8');
 const ownerPasswordMigration = fs.readFileSync(new URL('../migrations/202612310001_owner_read_password.sql', import.meta.url), 'utf8');
+const guestbookMigration = fs.readFileSync(new URL('../migrations/202612310002_guestbook.sql', import.meta.url), 'utf8');
 const owner = crypto.randomUUID(), reader = crypto.randomUUID(), other = crypto.randomUUID();
 const id = crypto.randomUUID();
 const path = id + '/' + crypto.randomUUID() + '.webp';
@@ -38,6 +39,13 @@ const savePassword = (version, password, title = 'Locked journal', images = [pat
 const unlock = (password, post = id) => scalar('select public.diary_unlock($1,$2)',[post,password]);
 const ownerPassword = version => scalar('select public.diary_owner_password($1,$2)',[id,version]);
 const photoAllowed = (photo, ticket) => scalar('select public.diary_photo_allowed($1,$2)',[photo,ticket]);
+const submit = (nickname, body, post=null, ticket=null) =>
+  sql('select public.guestbook_submit($1,$2,$3,$4)',[nickname,body,post,ticket]);
+const messages = (pending=false, offset=0, post=null, ticket=null) =>
+  scalar('select public.guestbook_list($1,$2,$3,$4)',[pending,offset,post,ticket]);
+const pending = (offset=0) => scalar('select public.guestbook_pending($1)',[offset]);
+const manage = (key,action,reply=null) =>
+  sql('select public.guestbook_manage($1,$2,$3)',[key,action,reply]);
 
 async function checkPasswordUpgrade() {
   // Insert a real hash-only entry using the previous version of the save RPC.
@@ -164,6 +172,7 @@ async function checkPasswordPosts() {
   await db.exec("reset role; update diary_private.photo_tickets set expires_at=now()-interval '1 second'");
   await actAs(reader);
   assert.equal(await photoAllowed(path,current.ticket),false);
+  assert.deepEqual(await messages(false,0,id,current.ticket),[]); // photo expiry is separate
   const renewed = await unlock(changed);
   assert.equal(await photoAllowed(path,renewed.ticket),true);
   await actAs(owner);
@@ -202,13 +211,186 @@ async function checkPasswordPosts() {
   assert.equal(await photoAllowed(path,afterCooldown.ticket),false);
   assert.equal(await unlock(initial),null);
   await db.exec('reset role');
-  for (const table of ['post_passwords','photo_tickets']) {
+  for (const table of ['post_passwords','photo_tickets','comment_tickets']) {
     assert.equal(await scalar('select count(*)::int from diary_private.' + table),0);
   }
   await actAs(owner);
   await op('object.delete_many');
   assert.equal((await sql('delete from storage.objects')).affectedRows,2);
   console.log('PASS: password protection, edits, rotation, lockout, photo tickets, revocation and deletion.');
+}
+
+async function checkGuestbook() {
+  await actAs(null);
+  assert.deepEqual(await scalar('select public.guestbook_list(false,0)'),[]);
+  await reject(messages(false,-1),'22023');
+  await reject(messages(null),'22023');
+  for (const [nick,body] of [
+    [null,'message'],['guest',null],['a'.repeat(25),'message'],['guest','x'.repeat(501)],
+    ['\n\t　','message'],['guest','\u200b　'],['fake\nreply','message'],
+  ]) await reject(submit(nick,body),'22023');
+  for (const nick of ['Sinccy','ＳＩＮＣＣＹ','站 主','站长','博主回复','Admin'])
+    await reject(submit(nick,'message'),'GB001');
+  await sql("select public.guestbook_submit(' Reader ',' Hello ')");
+  await reject(submit('reader','Hello'),'GB002');
+  await actAs(owner);
+  const [entry] = await messages(true);
+  assert.deepEqual(Object.keys(entry).sort(),['body','created_at','id','nickname','reply']);
+  assert.equal(entry.nickname,'Reader');
+  assert.equal(entry.body,'Hello');
+  assert.equal(entry.reply,null);
+  assert.deepEqual(await pending(),[{...entry,post_id:null,post_title:null}]);
+  for (const person of [null,reader,other]) {
+    await actAs(person);
+    assert.deepEqual(await messages(),[]);
+    await reject(messages(true));
+    await reject(pending());
+    await reject(sql('select * from diary_private.guestbook'));
+    await reject(sql('select * from diary_private.comment_tickets'));
+    for (const action of ['approve','hide','delete','reply']) await reject(manage(entry.id,action,'Hi!'));
+  }
+  await actAs(owner);
+  await reject(pending(-1),'22023');
+  await reject(manage(entry.id,'invalid'),'22023');
+  for (const text of [null,'  \n','x'.repeat(501)]) await reject(manage(entry.id,'reply',text),'22023');
+  await manage(entry.id,'reply',' Thank you ');
+  assert.deepEqual(await messages(),[]);
+  await manage(entry.id,'approve');
+  assert.deepEqual(await pending(),[]);
+  await actAs(null);
+  assert.deepEqual(await messages(),[{...entry,reply:'Thank you'}]);
+  await actAs(owner);
+  await manage(entry.id,'reply','');
+  assert.deepEqual(await messages(),[entry]);
+  await manage(entry.id,'hide');
+  assert.deepEqual(await messages(),[]);
+  assert.deepEqual(await messages(true),[entry]);
+  await manage(entry.id,'delete');
+  await reject(manage(entry.id,'approve'),'P0002');
+  assert.deepEqual(await pending(),[]);
+  console.log('PASS: guestbook validation, moderation, replies and pending privacy.');
+}
+
+async function checkComments() {
+  const comments = ticket => messages(false,0,id,ticket);
+  const denied = async ticket => {
+    await reject(comments(ticket),'GB005');
+    await reject(submit('Guest','Message',id,ticket),'GB005');
+  };
+  await actAs(null);
+  await denied(); // missing post
+  await submit('Guest','Message');
+  await actAs(owner);
+  await save(0,'private',[],[]);
+  await submit('A','Private',id);
+  const [privateNote] = await messages(true,0,id);
+  await manage(privateNote.id,'approve');
+  await actAs(reader);
+  await denied();
+  await actAs(owner);
+  await save(1,'shared',['friend@example.test'],[]);
+  await actAs(other);
+  await denied();
+  await actAs(reader);
+  assert.deepEqual(await comments(),[]); // previously approved private comment needs new approval
+  await submit('Guest','Message',id);
+  await reject(messages(true,0,id));
+  await actAs(owner);
+  const review = await pending();
+  assert.equal(review.length,3);
+  assert.equal(review.filter(m=>m.post_id===id && m.post_title==='Journal').length,2);
+  assert.equal((await messages(true)).length,1); // no diary comments on the independent board
+  const shared = review.find(m=>m.post_id===id && m.nickname==='Guest');
+  await manage(shared.id,'approve');
+  await actAs(reader);
+  assert.equal((await comments())[0].id,shared.id);
+  await actAs(owner);
+  await save(2,'shared',['stranger@example.test'],[]);
+  await actAs(reader);
+  await denied();
+  await actAs(owner);
+  await save(3,'public',[],[]);
+  await actAs(null);
+  assert.deepEqual(await comments(),[]);
+  await submit('Guest','Public comment',id);
+  await actAs(owner);
+  const publicNote = (await pending()).find(m=>m.body==='Public comment');
+  await manage(publicNote.id,'approve');
+  await actAs(null);
+  assert.equal((await comments())[0].id,publicNote.id);
+  assert.deepEqual(await messages(),[]);
+
+  // A real unlock yields a comment grant even when there are no photos.
+  await actAs(owner);
+  const key = crypto.randomUUID();
+  await savePassword(4,key,'Text only',[]);
+  const secondId = crypto.randomUUID();
+  await sql("select public.diary_save_password($1,'Other','Body',current_date,'password','{}','{}',0,$2)",[secondId,key]);
+  await actAs(null);
+  await denied();
+  await denied('0'.repeat(64));
+  await denied((await unlock(key,secondId)).ticket);
+  const {ticket} = await unlock(key);
+  assert.deepEqual(await comments(ticket),[]);
+  await submit('Guest','Protected comment',id,ticket);
+  await actAs(owner);
+  const protectedNote = (await pending()).find(m=>m.body==='Protected comment');
+  assert.equal(protectedNote.post_title,'Text only');
+  await manage(protectedNote.id,'approve');
+  await actAs(null);
+  assert.equal((await comments(ticket))[0].id,protectedNote.id);
+  await actAs(owner);
+  await savePassword(5,'','Same scope',[]);
+  await actAs(null);
+  await denied(ticket);
+  const renewed = (await unlock(key)).ticket;
+  assert.equal((await comments(renewed))[0].id,protectedNote.id);
+  await db.exec("reset role; update diary_private.comment_tickets set expires_at=now()-interval '1 second'");
+  await actAs(null);
+  await denied(renewed);
+  await actAs(owner);
+  await del(6);
+  await sql('select public.diary_delete($1,1)',[secondId]);
+  assert.equal((await pending()).length,1);
+  await manage((await pending())[0].id,'delete');
+  await db.exec('reset role');
+  assert.equal(await scalar('select count(*)::int from diary_private.guestbook'),0);
+  assert.equal(await scalar('select count(*)::int from diary_private.comment_tickets'),0);
+  console.log('PASS: post isolation, visibility transitions, pending summary, text-only grants and expiry.');
+}
+
+async function checkGuestbookLimits() {
+  await actAs(null);
+  await submit('人'.repeat(24),'字'.repeat(500));
+  for (let i=1; i<12; i++) await submit('Guest','Message '+i);
+  await reject(submit('Visitor','Different message'),'GB003');
+  await db.exec(`
+    reset role;
+    update diary_private.guestbook set created_at=now()-interval '15 minutes';
+    insert into diary_private.guestbook(nickname,body,created_at)
+      select 'Guest',i::text,now()-interval '20 minutes' from generate_series(1,88) i;
+  `);
+  await actAs(null);
+  await reject(submit('Visitor','Different message'),'GB003');
+  await actAs(owner);
+  const page = await messages(true);
+  assert.equal(page.length,21);
+  assert.deepEqual(page[20],(await messages(true,20))[0]);
+  assert.equal((await pending(99)).length,1);
+  assert.equal((await pending(100)).length,0);
+  await db.exec(`
+    reset role;
+    insert into diary_private.guestbook(nickname,body,created_at)
+      select 'Guest',i::text,now()-interval '2 hours' from generate_series(1,100) i;
+    update diary_private.guestbook set created_at=now()-interval '2 hours';
+  `);
+  await actAs(null);
+  await reject(submit('Visitor','Different message'),'GB004');
+  await actAs(owner);
+  await manage(page[0].id,'approve');
+  await actAs(null);
+  await submit('Visitor','Different message');
+  console.log('PASS: guestbook paging, global minute/hour limits and queue cap.');
 }
 
 async function run() {
@@ -334,7 +516,12 @@ async function run() {
   await op('object.delete_many');
   assert.equal((await sql('delete from storage.objects')).affectedRows,2);
   await checkPasswordUpgrade();
+  await db.exec('reset role');
+  await db.exec(guestbookMigration);
   await checkPasswordPosts();
+  await checkGuestbook();
+  await checkComments();
+  await checkGuestbookLimits();
   await db.exec("reset role; delete from auth.users where email='author@example.test'");
   const replacement = crypto.randomUUID();
   await sql("insert into auth.users(id,email,email_confirmed_at) values ($1,'author@example.test',now())",[replacement]);

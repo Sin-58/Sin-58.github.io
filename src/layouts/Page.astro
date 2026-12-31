@@ -14,9 +14,10 @@ import User from '@lucide/astro/icons/user-round';
 import Folder from '@lucide/astro/icons/folder';
 import Notebook from '@lucide/astro/icons/book-open';
 import Feather from '@lucide/astro/icons/feather';
+import MessageCircle from '@lucide/astro/icons/message-circle';
 import Home from '@lucide/astro/icons/house';
 interface Props {
-  active: 'home' | typeof modules[number]['id'];
+  active: 'home' | 'guestbook' | typeof modules[number]['id'];
   title: string;
   description?: string;
   compact?: boolean;
@@ -28,6 +29,7 @@ const page = new URL(Astro.url.pathname, Astro.site);
 const nav = [
   { id: 'home', label: '首页', href: base, icon: Home },
   ...modules.map(s => ({ id: s.id, label: s.name, href: sectionURL(s), icon: {projects:Folder,notes:Notebook,blog:Feather}[s.id] })),
+  { id: 'guestbook', label: '留言板', href: base+'guestbook/', icon: MessageCircle },
 ];
 ---
 <!doctype html>
