@@ -38,6 +38,10 @@ nav a[aria-current]:after,nav a:hover:after {transform:scaleX(1)}
 .tools:before {content:"";height:17px;border-left:1px solid currentColor;opacity:.38}
 .tool {width:36px;height:36px;justify-content:center;border-radius:50%}
 .tool:hover {background:color-mix(in srgb,currentColor 9%,transparent)}
+#music:not(.playing) svg+svg,#music.playing svg:first-child {display:none}
+#music.playing {background:color-mix(in srgb,currentColor 13%,transparent)}
+#music-feedback {position:absolute;right:4.5%;top:calc(100% + 8px);max-width:91%;font-size:14px;color:var(--text);text-shadow:none}
+#music-feedback:not(:empty) {padding:8px 14px;background:var(--paper);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
 .account-link {gap:7px;border:1px solid #ffffff85;background:#ffffff10;border-radius:24px;font-size:14px;padding:5px 16px;white-space:nowrap;min-height:36px}
 .floating .account-link,.open .account-link {border-color:var(--line)}
 .account-link:hover {background:color-mix(in srgb,currentColor 14%,transparent)}
@@ -126,6 +130,10 @@ nav a[aria-current]:after,nav a:hover:after {transform:scaleX(1)}
  .module h2 {font-size:25px}
  .panel {padding:24px}
 }
+@media(max-width:940px) {
+ nav {gap:21px}
+ .tools,.topbar {gap:13px}
+}
 @media(max-width:860px){
  .layout {grid-template-columns:minmax(0,1fr);max-width:700px;gap:22px}
  .profile {display:grid;grid-template-columns:auto 1fr;align-items:center;text-align:left;gap:4px 21px;padding:22px;position:static}
@@ -135,8 +143,6 @@ nav a[aria-current]:after,nav a:hover:after {transform:scaleX(1)}
  .profile-name p {font-size:14px}
  .bio {font-size:15px;line-height:1.7}
  .socials {grid-column:1/-1;display:flex;align-items:center;gap:26px;padding-top:9px;margin-top:11px}
- nav {gap:21px}
- .tools,.topbar {gap:13px}
  .sky.landing {height:340px}
 }
 @media(max-width:720px){
@@ -185,6 +191,10 @@ nav a[aria-current]:after,nav a:hover:after {transform:scaleX(1)}
  .panel {padding:20px}
  .panel-title {font-size:19px;padding-bottom:15px}
  .blank {padding:36px 10px}
+}
+@media(min-width:721px) and (max-width:800px),(max-width:389px){
+ .account-link {width:36px;height:36px;justify-content:center;padding:0}
+ .account-link span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
 @media(max-width:374px){
  .socials {flex-wrap:wrap;gap:0 15px}

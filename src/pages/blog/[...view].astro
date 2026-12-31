@@ -1,5 +1,6 @@
 ---
 import Page from '../../layouts/Page.astro';
+import SavedPassword from '../../components/SavedPassword.astro';
 import { base } from '../../data/site';
 import Feather from '@lucide/astro/icons/feather';
 import Calendar from '@lucide/astro/icons/calendar-days';
@@ -89,6 +90,7 @@ const { title } = Astro.props;
           <time id="post-date"></time><span id="post-visibility"></span>
           <button type="button" class="text-link" id="share"><Share size={16}/><span>复制链接</span></button>
         </div>
+        <SavedPassword />
         <div id="post-body"></div>
         <div id="post-photos"></div>
         <div id="manage" hidden>
@@ -132,6 +134,7 @@ const { title } = Astro.props;
                   placeholder="8 至 64 个字符" aria-describedby="access-hint" disabled/>
                 <button class="text-link" id="show-password" type="button" aria-controls="read-password">显示</button>
               </div>
+              <SavedPassword />
             </div>
             <p class="hint" id="access-hint"></p>
             <label>正文<textarea name="body" maxlength="100000" rows="10" placeholder="今天发生了什么…" spellcheck="true"></textarea></label>

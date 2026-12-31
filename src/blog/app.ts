@@ -1,4 +1,4 @@
-import { account, login, logout, sendLoginLink, redeemLoginLink, setPassword, watchSession, configured, listPosts, getPost, unlockPost, getReaders, getImage, deletePost, savePost, type Post, type Draft, type Account } from './api';
+import { account, login, logout, sendLoginLink, redeemLoginLink, setPassword, watchSession, configured, listPosts, getPost, unlockPost, getOwnerPassword, getReaders, getImage, deletePost, savePost, type Post, type Draft, type Account } from './api';
 import { calendar } from './calendar';
 
 const host = document.querySelector<HTMLElement>('.journal')!;
@@ -213,6 +213,66 @@ function validReadingPassword(value:string) {
 }
 const passwordLengthError='阅读密码应为 8 至 64 个字符。';
 
+// Only fetch on demand. Never put a saved password into the editable field.
+function savedPassword(post: Post) {
+  const toggle=el<HTMLButtonElement>('reveal-saved');
+  const label=toggle.querySelector('span')!;
+  const copy=el<HTMLButtonElement>('copy-saved');
+  const value=el('saved-value');
+  const closedLabel=view==='edit'?'查看已保存的密码':'查看阅读密码';
+  let generation=0, timer:number;
+  function hide() {
+    generation++;
+    window.clearTimeout(timer);
+    value.textContent='';
+    set('saved-hint','');
+    show('saved-value',false);
+    show('copy-saved',false);
+    show('saved-detail',false);
+    toggle.setAttribute('aria-expanded','false');
+    label.textContent=closedLabel;
+  }
+  hide();
+  show('saved-password');
+  toggle.onclick=async()=>{
+    if(!el('saved-detail').hidden)return hide();
+    const current=++generation;
+    show('saved-detail');
+    label.textContent='隐藏阅读密码';
+    toggle.setAttribute('aria-expanded','true');
+    set('saved-hint','正在读取…');
+    try {
+      const secret=await getOwnerPassword(post.id,post.version);
+      if(current!==generation || document.hidden || host.hidden)return;
+      if(secret===null) {
+        set('saved-hint',view==='edit'?'旧密码仍有效。重新输入密码并保存后，即可回看。':
+          '旧密码仍有效。请点「编辑日记」，重新输入密码并保存后即可回看。');
+        return;
+      }
+      value.textContent=secret;
+      show('saved-value');
+      show('copy-saved');
+      set('saved-hint','仅作者可见，30 秒后自动隐藏。');
+      timer=window.setTimeout(hide,30000);
+    } catch(err) {
+      if(current===generation)set('saved-hint',message(err));
+    }
+  };
+  copy.onclick=async()=>{
+    const current=generation;
+    if(!value.textContent)return;
+    try {
+      await navigator.clipboard.writeText(value.textContent);
+      if(current===generation)set('saved-hint','密码已复制，请与链接分开发送。');
+    } catch {
+      if(current===generation)set('saved-hint','请选中上方密码手动复制。');
+    }
+  };
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)hide();});
+  window.addEventListener('pagehide',hide);
+  return hide;
+}
+
 async function read(user:Account|null) {
   const post=await getPost(id);
   if(post)return showPost(post,!!user?.owner);
@@ -264,6 +324,7 @@ function showPost(post:Post,owner:boolean,ticket?:string) {
       .catch(err=>{slot.textContent=message(err);});
   }
   if(!owner)return;
+  if(post.visibility==='password')savedPassword(post);
   show('manage');
   link('edit',editURL(post.id));
   el('delete').onclick=()=>{show('confirm');el('cancel-delete').focus();};
@@ -319,6 +380,7 @@ async function edit(user:Account|null) {
     copyHint=window.setTimeout(resetCopy,2200);
   };
   const canKeepPassword=original.visibility==='password';
+  const hideSaved=existing?.visibility==='password'?savedPassword(existing):undefined;
   if(canKeepPassword)password.input.placeholder='留空保留原密码';
   el('generate-password').onclick=()=>{
     const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
@@ -335,7 +397,7 @@ async function edit(user:Account|null) {
     private:'只有你能看到这篇日记和图片。',
     shared:'请填写已开通日记账号的邮箱。仅你和这些读者可见，不会自动发信。',
     password:(canKeepPassword?'留空保留原密码，或输入 8 至 64 个字符更换密码。':'凭链接和阅读密码即可查看，无需账号。')+
-      '请勿使用账号密码。先记下阅读密码，保存后可复制链接。建议分开发送。',
+      '请勿使用账号密码。保存后可查看阅读密码，请与链接分开发送。',
     public:'所有访客都能阅读正文和查看图片。',
   };
   const saveLabels={private:'私密保存',shared:'保存并分享',password:'保存日记',public:'公开发布'};
@@ -345,7 +407,7 @@ async function edit(user:Account|null) {
     field('readers').required=choice==='shared';
     show('reading-access',choice==='password');
     password.input.disabled=choice!=='password';
-    if(choice!=='password')password.clear();
+    if(choice!=='password'){password.clear();hideSaved?.();}
     resetCopy();
     set('access-hint',scopeHints[choice]);
     set('save',saveLabels[choice]);
@@ -389,6 +451,7 @@ async function edit(user:Account|null) {
     files.push(...added);dirty=true;images();
   };
   function preview(on:boolean){
+    hideSaved?.();
     show('preview-text',on);show('writer',!on);show('pick-row',!on);
     form.classList.toggle('previewing',on);
     el('preview').querySelector('span')!.textContent=on?'继续编辑':'预览';
@@ -415,6 +478,7 @@ async function edit(user:Account|null) {
       }
       draft.readPassword=password.input.value;
     }
+    hideSaved?.();
     error.textContent='';controls.disabled=true;set('save','正在保存…');
     try {
       const saved=await savePost(draft,files);

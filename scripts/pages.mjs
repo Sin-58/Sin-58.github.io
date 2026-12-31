@@ -12,6 +12,7 @@ const target = path.resolve(process.argv[3] || 'dist/offline.html');
 const { dir, name } = path.parse(target);
 const pagesDir = path.join(dir, name + '-pages');
 const type = {
+  '.mp3': 'audio/mpeg',
   '.woff2': 'font/woff2', '.webp': 'image/webp', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.avif': 'image/avif',
 };
@@ -63,7 +64,7 @@ for (const [route, destination] of routes) {
     (_, file) => 'url(' + dataURL(file) + ')');
   html = html.replace(/<script type="module" src="(\/[^"]+)"><\/script>/g,
     (_, file) => '<script type="module">' + read(file).toString() + '</script>');
-  html = html.replace(/(src|href)="(\/(?!\/)[^"]+\.(?:svg|webp|png|jpe?g|avif|woff2))"/gi,
+  html = html.replace(/(src|href)="(\/(?!\/)[^"]+\.(?:svg|webp|png|jpe?g|avif|woff2|mp3))"/gi,
     (_, attr, file) => attr + '="' + dataURL(file) + '"');
   if (html.includes('/_astro/')) throw new Error('Unresolved build assets in ' + route);
   html = html.replace('</head>', '<!--\n' + license + '\n--></head>');

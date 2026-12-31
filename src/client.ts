@@ -13,6 +13,64 @@ mode.onclick = () => {
 };
 setTheme();
 
+function setupMusic() {
+  const player = get('soundtrack') as HTMLAudioElement;
+  const button = get('music'), feedback = get('music-feedback');
+  const key = 'sinccy-music';
+  let timeout: number;
+  function indicate(playing: boolean) {
+    button.classList.toggle('playing', playing);
+    button.title = playing ? '暂停背景音乐' : '播放背景音乐';
+    button.setAttribute('aria-label', button.title);
+  }
+  function notify(text: string) {
+    window.clearTimeout(timeout);
+    feedback.textContent = text;
+    timeout = window.setTimeout(() => { feedback.textContent = ''; }, 3500);
+  }
+  async function play() {
+    feedback.textContent = '';
+    if (player.error) player.load();
+    try {
+      await player.play();
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      indicate(false);
+      notify(error instanceof DOMException && error.name === 'NotAllowedError'
+        ? '点按音符继续播放' : '音乐加载失败，请稍后重试');
+    }
+  }
+  player.onplaying = () => indicate(true);
+  player.onpause = () => indicate(false);
+  player.onerror = () => {
+    indicate(false);
+    notify('音乐加载失败，请稍后重试');
+  };
+  button.onclick = () => {
+    if (player.paused || player.error) void play();
+    else player.pause();
+  };
+
+  // Carry an explicit play or pause across page loads in this tab only.
+  window.addEventListener('pagehide', () => {
+    try {
+      sessionStorage.setItem(key, JSON.stringify({
+        time: player.currentTime, playing: !player.paused && !player.error,
+      }));
+    } catch {}
+    player.pause();
+  });
+  window.addEventListener('pageshow', () => {
+    try {
+      const state = JSON.parse(sessionStorage.getItem(key) || 'null');
+      sessionStorage.removeItem(key);
+      if (Number.isFinite(state?.time) && state.time > 0) player.currentTime = state.time;
+      if (state?.playing === true) void play();
+    } catch {}
+  });
+}
+setupMusic();
+
 function setMenu(open: boolean) {
   header.classList.toggle('open', open);
   menu.setAttribute('aria-label',open ? '收起导航' : '展开导航');

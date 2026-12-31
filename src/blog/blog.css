@@ -23,6 +23,11 @@
 #article h2,#preview-text h2 {font-size:clamp(23px,3vw,31px)}
 #article .metadata {justify-content:flex-start;margin-top:15px;color:var(--muted);font-size:14px}
 #share {margin-left:auto}
+#saved-password {margin-top:14px}
+#saved-password button {font-size:14px;min-height:32px}
+#saved-detail {display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;background:var(--soft);padding:10px 14px;border-radius:9px;margin-top:6px}
+#saved-value {font:600 16px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;user-select:all}
+#saved-hint {flex-basis:100%}
 #post-body,#preview-text div {margin:24px 0 18px;white-space:pre-wrap;line-height:2;font-size:17px;color:var(--body)}
 #post-photos figure {margin:24px 0;color:var(--muted)}
 #post-photos img,.previewing .thumbs img {max-width:100%;max-height:110vh;margin:auto;border-radius:9px}

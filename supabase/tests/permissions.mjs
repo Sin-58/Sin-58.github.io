@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 const db = new PGlite({ extensions: { pgcrypto } });
 const migration = fs.readFileSync(new URL('../migrations/202612300001_diary.sql', import.meta.url), 'utf8');
 const passwordMigration = fs.readFileSync(new URL('../migrations/202612300002_read_password.sql', import.meta.url), 'utf8');
+const ownerPasswordMigration = fs.readFileSync(new URL('../migrations/202612310001_owner_read_password.sql', import.meta.url), 'utf8');
 const owner = crypto.randomUUID(), reader = crypto.randomUUID(), other = crypto.randomUUID();
 const id = crypto.randomUUID();
 const path = id + '/' + crypto.randomUUID() + '.webp';
@@ -35,7 +36,48 @@ const savePassword = (version, password, title = 'Locked journal', images = [pat
   scalar("select public.diary_save_password($1,$2,'Protected body','2026-12-31','password',$3,'{}',$4,$5)",
     [id,title,images,version,password]);
 const unlock = (password, post = id) => scalar('select public.diary_unlock($1,$2)',[post,password]);
+const ownerPassword = version => scalar('select public.diary_owner_password($1,$2)',[id,version]);
 const photoAllowed = (photo, ticket) => scalar('select public.diary_photo_allowed($1,$2)',[photo,ticket]);
+
+async function checkPasswordUpgrade() {
+  // Insert a real hash-only entry using the previous version of the save RPC.
+  const original = crypto.randomUUID(), replacement = crypto.randomUUID();
+  await actAs(owner);
+  await savePassword(0,original,'Before migration',[]);
+  await db.exec('reset role');
+  // PGlite lacks Supabase Vault. Stand in only for key storage, leaving
+  // the migration's actual pgcrypto encryption and authorization in place.
+  await db.exec(`
+    create schema vault;
+    create table vault.secrets (
+      id uuid primary key default gen_random_uuid(), name text unique, secret text not null
+    );
+    create view vault.decrypted_secrets as
+      select id, name, secret as decrypted_secret from vault.secrets;
+    create function vault.create_secret(new_secret text, new_name text default null, new_description text default '')
+    returns uuid language sql as $$
+      insert into vault.secrets(name,secret) values ($2,$1) returning id
+    $$;
+  `);
+  await db.exec(ownerPasswordMigration);
+  await actAs(owner);
+  assert.equal(await ownerPassword(1),null);
+  await savePassword(1,'','Edited without resetting',[]);
+  assert.equal(await ownerPassword(2),null);
+  await actAs(null);
+  assert.equal((await unlock(original)).post.version,2);
+  await actAs(owner);
+  await savePassword(2,replacement,'Reset after migration',[]);
+  assert.equal(await ownerPassword(3),replacement);
+  await db.exec('reset role');
+  assert.equal(await scalar(`
+    select position(convert_to($2,'UTF8') in password_ciphertext) = 0
+    from diary_private.post_passwords where post_id=$1
+  `,[id,replacement]),true);
+  await actAs(owner);
+  assert.deepEqual(await del(3),[]);
+  console.log('PASS: hash-only upgrade, unchanged legacy password, owner-only recovery after reset (mock Vault).');
+}
 
 async function checkPasswordPosts() {
   // Synthetic passwords are scoped to the in-memory database, never real accounts.
@@ -52,6 +94,9 @@ async function checkPasswordPosts() {
   const saved = await savePassword(0,initial);
   assert.equal(saved.visibility,'password');
   assert.equal(saved.version,1);
+  assert.equal(await ownerPassword(1),initial);
+  await reject(ownerPassword(2),'40001');
+  await reject(sql('select * from vault.decrypted_secrets'));
   assert.equal(await countPosts(),1);
   assert.deepEqual(await list(),[]);
   assert.deepEqual(Object.keys(saved).sort(), [
@@ -62,6 +107,8 @@ async function checkPasswordPosts() {
     assert.equal(await countPosts(),0);
     assert.equal(await countPhotos(),0);
     await reject(savePassword(1,changed));
+    await reject(ownerPassword(1));
+    await reject(sql('select * from vault.decrypted_secrets'));
     await reject(sql('select * from diary_private.post_passwords'));
     await reject(sql('select * from diary_private.photo_tickets'));
     assert.equal(await photoAllowed(path,''),false);
@@ -72,6 +119,7 @@ async function checkPasswordPosts() {
   assert.equal(await unlock(initial,crypto.randomUUID()),null);
   assert.equal(await unlock('wrong-password'),null);
   const first = await unlock(initial);
+  assert.deepEqual(Object.keys(first).sort(),['post','ticket']);
   assert.deepEqual(first.post,saved);
   assert.ok(first.ticket);
   assert.equal(await photoAllowed(path,first.ticket),true);
@@ -80,6 +128,7 @@ async function checkPasswordPosts() {
   assert.equal(await countPhotos(),0);
   await actAs(reader);
   const second = await unlock(initial);
+  await reject(ownerPassword(1));
   assert.deepEqual(second.post,saved);
   assert.notEqual(second.ticket,first.ticket);
   assert.equal(await photoAllowed(path,second.ticket),true);
@@ -87,11 +136,14 @@ async function checkPasswordPosts() {
   // A rejected edit must not invalidate existing grants. Successful edits do.
   await actAs(owner);
   await reject(savePassword(2,changed),'40001');
+  assert.equal(await ownerPassword(1),initial);
   await actAs(null);
   assert.equal(await photoAllowed(path,first.ticket),true);
   await actAs(owner);
   const edit = await savePassword(1,'','Revised');
   assert.equal(edit.version,2);
+  await reject(ownerPassword(1),'40001');
+  assert.equal(await ownerPassword(2),initial);
   await actAs(null);
   assert.equal(await photoAllowed(path,first.ticket),false);
   assert.equal(await photoAllowed(path,second.ticket),false);
@@ -101,6 +153,7 @@ async function checkPasswordPosts() {
 
   await actAs(owner);
   const rotated = await savePassword(2,changed);
+  assert.equal(await ownerPassword(3),changed);
   await actAs(reader);
   assert.equal(await photoAllowed(path,afterEdit.ticket),false);
   assert.equal(await unlock(initial),null);
@@ -115,6 +168,9 @@ async function checkPasswordPosts() {
   assert.equal(await photoAllowed(path,renewed.ticket),true);
   await actAs(owner);
   await save(3);
+  await reject(ownerPassword(4),'40001');
+  await db.exec('reset role');
+  assert.equal(await scalar('select count(*)::int from diary_private.post_passwords'),0);
   await actAs(null);
   assert.equal(await unlock(changed),null);
   assert.equal(await photoAllowed(path,renewed.ticket),false);
@@ -140,6 +196,7 @@ async function checkPasswordPosts() {
   assert.equal(await photoAllowed(path,afterCooldown.ticket),true);
   await actAs(owner);
   assert.deepEqual(await del(5),[path]);
+  await reject(ownerPassword(5),'40001');
   await actAs(null);
   assert.equal(await photoAllowed(path,beforeDelete.ticket),false);
   assert.equal(await photoAllowed(path,afterCooldown.ticket),false);
@@ -276,6 +333,7 @@ async function run() {
   await reject(list(),'P0002');
   await op('object.delete_many');
   assert.equal((await sql('delete from storage.objects')).affectedRows,2);
+  await checkPasswordUpgrade();
   await checkPasswordPosts();
   await db.exec("reset role; delete from auth.users where email='author@example.test'");
   const replacement = crypto.randomUUID();

@@ -4,6 +4,8 @@ import '../styles/main.css';
 import { profile, modules, sectionURL, base } from '../data/site';
 import Moon from '@lucide/astro/icons/moon';
 import Sun from '@lucide/astro/icons/sun';
+import Music from '@lucide/astro/icons/eighth-notes';
+import Pause from '@lucide/astro/icons/pause';
 import Menu from '@lucide/astro/icons/menu';
 import X from '@lucide/astro/icons/x';
 import BrandIcon from '../components/BrandIcon.astro';
@@ -62,6 +64,11 @@ const nav = [
           ))}
         </nav>
         <div class="tools">
+          <audio id="soundtrack" src={base+'music/starlight.mp3'} preload="none" loop></audio>
+          <button id="music" type="button" class="tool" aria-controls="soundtrack" aria-label="播放背景音乐" title="播放背景音乐">
+            <Music size={20}/><Pause size={18} fill="currentColor"/>
+          </button>
+          <span id="music-feedback" role="status"></span>
           <button id="mode" type="button" class="tool" aria-label="切换到夜间模式">
             <span class="in-day"><Moon size={21}/></span>
             <span class="in-night"><Sun size={21}/></span>

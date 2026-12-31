@@ -182,6 +182,19 @@ export async function getReaders(id: string): Promise<string[]> {
   return request('读取分享名单失败，请刷新重试。', db => db.rpc('diary_readers', { p_id: id }));
 }
 
+// Keep the secret out of Post, list queries, and reader-facing responses.
+export async function getOwnerPassword(id: string, version: number): Promise<string | null> {
+  try {
+    return await request<string | null>('暂时无法查看阅读密码，请稍后重试。', db =>
+      db.rpc('diary_owner_password', { p_id: id, p_version: version }));
+  } catch (err) {
+    if (err instanceof DiaryError && err.code === 'PGRST202') {
+      throw new Error('服务器尚未启用密码查看功能，请先保存好阅读密码。');
+    }
+    throw err;
+  }
+}
+
 type Unlock = { post: Post; ticket: string };
 export async function unlockPost(id:string, password:string): Promise<Unlock> {
   const denied = '阅读密码不正确，或该链接已失效。';
